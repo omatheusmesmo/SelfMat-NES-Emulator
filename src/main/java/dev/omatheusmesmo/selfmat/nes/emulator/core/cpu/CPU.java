@@ -55,6 +55,8 @@ public class CPU {
         indexY = INITIAL_VALUE;
         stackPointer = INITIAL_STACK_POINTER;
         statusRegister = INTERRUPT_DISABLE | UNUSED_FLAG;
+        cyclesRemaining = INITIAL_VALUE;
+        nmiPending = false;
 
         // Reset vector: read 16-bit address from 0xFFFC
         int lo = read(RESET_VECTOR_LOW) & BYTE_MASK;

@@ -78,6 +78,21 @@ class CpuInterruptTest {
     }
 
     @Test
+    @DisplayName("reset discards a pending NMI and an in-progress instruction")
+    void resetClearsPendingState() {
+        CpuHarness h = CpuHarness.program(LDA_IMM, 0x42).nmiVector(HANDLER);
+
+        h.cpu.clock();
+        h.cpu.requestNmi();
+        h.cpu.reset();
+        h.cpu.clock();
+
+        assertEquals(0x0602, h.cpu.programCounter);
+        assertEquals(0x42, h.cpu.accumulator);
+        assertEquals(INITIAL_STACK_POINTER, h.cpu.stackPointer);
+    }
+
+    @Test
     @DisplayName("IRQ is ignored while the Interrupt Disable flag is set")
     void irqMaskedByInterruptDisable() {
         CpuHarness h = CpuHarness.program(LDA_IMM, 0x42).interruptVector(HANDLER);
