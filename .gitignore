@@ -32,3 +32,5 @@ bin/
 
 ### Maven ###
 target/
+
+!src/test/resources/nestest/nestest.log
