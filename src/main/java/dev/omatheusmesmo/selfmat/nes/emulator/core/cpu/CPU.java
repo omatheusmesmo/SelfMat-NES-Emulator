@@ -17,11 +17,11 @@ public class CPU {
 
     // --- Registers ---
     /** Accumulator register (8-bit). */
-    int accumulator; 
+    int accumulator;
     /** X index register (8-bit). */
-    int indexX;      
+    int indexX;
     /** Y index register (8-bit). */
-    int indexY;      
+    int indexY;
     /** Program Counter (16-bit). Points to the next instruction to be fetched. */
     int programCounter;
     /** Stack Pointer (8-bit). Points to the next free location on the stack (page 0x01). */
@@ -99,7 +99,7 @@ public class CPU {
      * @param address The 16-bit memory address to read from.
      * @return The byte read from memory.
      */
-    byte read(int address) { 
+    byte read(int address) {
         return bus.read(address);
     }
 
@@ -108,7 +108,7 @@ public class CPU {
      * @param address The 16-bit memory address to write to.
      * @param data The byte data to write.
      */
-    void write(int address, byte data) { 
+    void write(int address, byte data) {
         bus.write(address, data);
     }
 
@@ -117,7 +117,7 @@ public class CPU {
      * @param flag The flag bit to modify (e.g., CARRY_FLAG, ZERO_FLAG).
      * @param value True to set the flag, false to clear it.
      */
-    void setFlag(int flag, boolean value) { 
+    void setFlag(int flag, boolean value) {
         if (value) statusRegister |= flag;
         else statusRegister &= ~flag;
     }
@@ -127,7 +127,7 @@ public class CPU {
      * @param flag The flag bit to check.
      * @return True if the flag is set, false otherwise.
      */
-    boolean isFlagSet(int flag) { 
+    boolean isFlagSet(int flag) {
         return (statusRegister & flag) != INITIAL_VALUE;
     }
 
@@ -147,7 +147,7 @@ public class CPU {
      * The stack is located on memory page 0x01 ($0100 - $01FF).
      * @param data The byte to push onto the stack.
      */
-    void push(byte data) { 
+    void push(byte data) {
         write(STACK_PAGE_START + stackPointer, data);
         stackPointer = (stackPointer - 1) & BYTE_MASK;
     }
@@ -157,7 +157,7 @@ public class CPU {
      * Pushes high byte then low byte.
      * @param address The 16-bit address to push.
      */
-    void pushAddress(int address) { 
+    void pushAddress(int address) {
         push((byte) ((address >> BITS_PER_BYTE) & BYTE_MASK)); // Push high byte
         push((byte) (address & BYTE_MASK)); // Push low byte
     }
@@ -168,7 +168,7 @@ public class CPU {
      * The stack is located on memory page 0x01 ($0100 - $01FF).
      * @return The byte popped from the stack.
      */
-    byte pop() { 
+    byte pop() {
         stackPointer = (stackPointer + 1) & BYTE_MASK;
         return read(STACK_PAGE_START + stackPointer);
     }
@@ -178,10 +178,33 @@ public class CPU {
      * Pops low byte then high byte.
      * @return The 16-bit address popped from the stack.
      */
-    int popAddress() { 
+    int popAddress() {
         int lo = pop() & BYTE_MASK; // Pop low byte
         int hi = pop() & BYTE_MASK; // Pop high byte
         return (hi << BITS_PER_BYTE) | lo;
+    }
+
+    /**
+     * Performs the entry sequence shared by BRK, IRQ and NMI: pushes the return address and the
+     * status register, sets the Interrupt Disable flag, and loads PC from the given vector.
+     * The pushed status always has the Unused bit set. The Break bit is set only for BRK, which is how
+     * a handler sharing the IRQ vector can tell a software interrupt from a hardware one.
+     * @param returnAddress The address pushed on the stack for RTI to resume at.
+     * @param breakFlag True when the interrupt comes from BRK.
+     * @param vectorLow The address of the low byte of the vector to jump through.
+     */
+    void enterInterrupt(int returnAddress, boolean breakFlag, int vectorLow) {
+        pushAddress(returnAddress);
+        int pushedStatus = (statusRegister | UNUSED_FLAG) & ~BREAK_COMMAND;
+        if (breakFlag) {
+            pushedStatus |= BREAK_COMMAND;
+        }
+        push((byte) pushedStatus);
+        setFlag(INTERRUPT_DISABLE, true);
+
+        int lo = read(vectorLow) & BYTE_MASK;
+        int hi = read((vectorLow + 1) & MAX_ADDRESS_VALUE) & BYTE_MASK;
+        programCounter = (hi << BITS_PER_BYTE) | lo;
     }
 
     // --- Addressing Modes Resolution ---

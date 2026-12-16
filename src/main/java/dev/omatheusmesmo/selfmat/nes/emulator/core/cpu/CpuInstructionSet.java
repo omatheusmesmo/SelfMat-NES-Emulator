@@ -176,17 +176,7 @@ public class CpuInstructionSet {
     public int brk(Operand op) {
         // BRK is 2 bytes (opcode + padding byte). PC already advanced past the opcode in fetch,
         // so the return address pushed on the stack must skip the padding byte as well.
-        cpu.pushAddress(cpu.programCounter + 1);
-
-        // Push Status with Break (B) flag set
-        cpu.push((byte) (cpu.statusRegister | BREAK_COMMAND | UNUSED_FLAG));
-
-        cpu.setFlag(INTERRUPT_DISABLE, true);
-
-        // Load Interrupt Vector (0xFFFE/F)
-        int lo = cpu.read(INTERRUPT_VECTOR_LOW) & BYTE_MASK;
-        int hi = cpu.read(INTERRUPT_VECTOR_HIGH) & BYTE_MASK;
-        cpu.programCounter = (hi << BITS_PER_BYTE) | lo;
+        cpu.enterInterrupt(cpu.programCounter + 1, true, INTERRUPT_VECTOR_LOW);
         return 0;
     }
 
