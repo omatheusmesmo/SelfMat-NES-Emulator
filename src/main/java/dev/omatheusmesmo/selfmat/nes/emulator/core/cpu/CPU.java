@@ -30,6 +30,7 @@ public class CPU {
     int statusRegister;
 
     private int cyclesRemaining;
+    private boolean nmiPending;
 
     /**
      * Constructs a new CPU instance.
@@ -61,6 +62,15 @@ public class CPU {
     }
 
     /**
+     * Requests a Non-Maskable Interrupt. The request is remembered until the CPU reaches the next
+     * instruction boundary, where it is serviced regardless of the Interrupt Disable flag.
+     * Requests are edge-like: asking twice before servicing still produces a single NMI.
+     */
+    public void requestNmi() {
+        nmiPending = true;
+    }
+
+    /**
      * Simulates one clock cycle of the CPU.
      * Fetches and executes a new instruction if no cycles are remaining from the previous one.
      */
@@ -79,6 +89,12 @@ public class CPU {
      * @throws IllegalStateException if an unknown or unimplemented opcode is encountered.
      */
     public int step() {
+        if (nmiPending) {
+            nmiPending = false;
+            enterInterrupt(programCounter, false, NMI_VECTOR_LOW);
+            return INTERRUPT_CYCLES;
+        }
+
         int opcode = fetch() & BYTE_MASK;
         InstructionMetadata metadata = Opcodes.getInstructionMetadata(opcode);
 

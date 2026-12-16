@@ -30,8 +30,14 @@ public final class CpuConstants {
     public static final int OVERFLOW_FLAG       = (1 << 6);
     /** Negative Flag (N) - Bit 7 */
     public static final int NEGATIVE_FLAG       = (1 << 7);
-    
+
     // --- Memory Addresses ---
+    /** Low byte address for the NMI Vector (0xFFFA). */
+    public static final int NMI_VECTOR_LOW = 0xFFFA;
+    /** High byte address for the NMI Vector (0xFFFB). */
+    public static final int NMI_VECTOR_HIGH = 0xFFFB;
+    /** CPU cycles taken by the BRK, IRQ and NMI entry sequence. */
+    public static final int INTERRUPT_CYCLES = 7;
     /** Low byte address for the Reset Vector (0xFFFC). */
     public static final int RESET_VECTOR_LOW = 0xFFFC;
     /** High byte address for the Reset Vector (0xFFFD). */
