@@ -78,6 +78,90 @@ class CpuInterruptTest {
     }
 
     @Test
+    @DisplayName("IRQ is ignored while the Interrupt Disable flag is set")
+    void irqMaskedByInterruptDisable() {
+        CpuHarness h = CpuHarness.program(LDA_IMM, 0x42).interruptVector(HANDLER);
+        h.cpu.setFlag(INTERRUPT_DISABLE, true);
+
+        h.cpu.setIrqLine(true);
+        h.step();
+
+        assertEquals(0x0602, h.cpu.programCounter);
+        assertEquals(0x42, h.cpu.accumulator);
+    }
+
+    @Test
+    @DisplayName("IRQ pushes PC and status with B clear, sets I, and jumps through $FFFE in 7 cycles")
+    void irqEntrySequence() {
+        CpuHarness h = CpuHarness.program(LDA_IMM, 0x42).interruptVector(HANDLER);
+        h.cpu.statusRegister = UNUSED_FLAG;
+
+        h.cpu.setIrqLine(true);
+        int cycles = h.step();
+
+        assertEquals(INTERRUPT_CYCLES, cycles);
+        assertEquals(HANDLER, h.cpu.programCounter);
+        assertTrue(h.cpu.isFlagSet(INTERRUPT_DISABLE));
+        assertEquals(0x06, h.peek(STACK_PAGE_START + INITIAL_STACK_POINTER));
+        assertEquals(0x00, h.peek(STACK_PAGE_START + INITIAL_STACK_POINTER - 1));
+        assertEquals(UNUSED_FLAG, h.peek(STACK_PAGE_START + INITIAL_STACK_POINTER - 2));
+    }
+
+    @Test
+    @DisplayName("BRK and IRQ share a vector but only BRK pushes the B flag")
+    void breakFlagDistinguishesBrkFromIrq() {
+        CpuHarness brk = CpuHarness.program(0x00, 0xEA).interruptVector(HANDLER);
+        brk.cpu.setFlag(INTERRUPT_DISABLE, false);
+        brk.step();
+
+        CpuHarness irq = CpuHarness.program(LDA_IMM, 0x42).interruptVector(HANDLER);
+        irq.cpu.setFlag(INTERRUPT_DISABLE, false);
+        irq.cpu.setIrqLine(true);
+        irq.step();
+
+        int statusSlot = STACK_PAGE_START + INITIAL_STACK_POINTER - 2;
+        assertEquals(BREAK_COMMAND, brk.peek(statusSlot) & BREAK_COMMAND);
+        assertEquals(0, irq.peek(statusSlot) & BREAK_COMMAND);
+    }
+
+    @Test
+    @DisplayName("IRQ is level-triggered: it fires again after RTI while the line is held, and stops once released")
+    void irqIsLevelTriggered() {
+        CpuHarness h = CpuHarness.program(LDA_IMM, 0x42).interruptVector(HANDLER);
+        h.load(HANDLER, RTI);
+        h.cpu.setFlag(INTERRUPT_DISABLE, false);
+
+        h.cpu.setIrqLine(true);
+        h.step();
+        assertEquals(HANDLER, h.cpu.programCounter);
+
+        h.step();
+        assertEquals(0x0600, h.cpu.programCounter);
+
+        h.step();
+        assertEquals(HANDLER, h.cpu.programCounter);
+
+        h.step();
+        h.cpu.setIrqLine(false);
+        h.step();
+        assertEquals(0x0602, h.cpu.programCounter);
+        assertEquals(0x42, h.cpu.accumulator);
+    }
+
+    @Test
+    @DisplayName("NMI takes priority over IRQ when both are pending")
+    void nmiBeatsIrq() {
+        CpuHarness h = CpuHarness.program(LDA_IMM, 0x42).nmiVector(0x0800).interruptVector(HANDLER);
+        h.cpu.setFlag(INTERRUPT_DISABLE, false);
+
+        h.cpu.setIrqLine(true);
+        h.cpu.requestNmi();
+        h.step();
+
+        assertEquals(0x0800, h.cpu.programCounter);
+    }
+
+    @Test
     @DisplayName("an NMI requested mid-instruction waits until the instruction has finished its cycles")
     void nmiWaitsForInstructionBoundary() {
         CpuHarness h = CpuHarness.program(LDA_IMM, 0x42).nmiVector(HANDLER);

@@ -31,6 +31,7 @@ public class CPU {
 
     private int cyclesRemaining;
     private boolean nmiPending;
+    private boolean irqLine;
 
     /**
      * Constructs a new CPU instance.
@@ -71,6 +72,18 @@ public class CPU {
     }
 
     /**
+     * Sets the level of the IRQ line. While the line is asserted and the Interrupt Disable flag is clear,
+     * the CPU enters the IRQ handler at each instruction boundary, so the source (for example a mapper)
+     * must release the line when the game acknowledges it. NMI has priority over IRQ.
+     * Known simplification: the I flag is read at the boundary, without the one-instruction delay
+     * that real hardware applies after CLI, SEI and PLP.
+     * @param asserted True to hold the line low (interrupt requested), false to release it.
+     */
+    public void setIrqLine(boolean asserted) {
+        irqLine = asserted;
+    }
+
+    /**
      * Simulates one clock cycle of the CPU.
      * Fetches and executes a new instruction if no cycles are remaining from the previous one.
      */
@@ -92,6 +105,10 @@ public class CPU {
         if (nmiPending) {
             nmiPending = false;
             enterInterrupt(programCounter, false, NMI_VECTOR_LOW);
+            return INTERRUPT_CYCLES;
+        }
+        if (irqLine && !isFlagSet(INTERRUPT_DISABLE)) {
+            enterInterrupt(programCounter, false, INTERRUPT_VECTOR_LOW);
             return INTERRUPT_CYCLES;
         }
 
