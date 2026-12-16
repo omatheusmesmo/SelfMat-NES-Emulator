@@ -78,6 +78,34 @@ class CpuTest {
     }
 
     @Test
+    @DisplayName("SBC clears carry when a borrow happens (0x00 - 0x01)")
+    void sbcWithBorrowClearsCarry() {
+        CpuHarness h = CpuHarness.program(SBC_IMM, 0x01);
+        h.cpu.accumulator = 0x00;
+        h.cpu.setFlag(CARRY_FLAG, true);
+
+        h.step();
+
+        assertEquals(0xFF, h.cpu.accumulator);
+        assertFalse(h.cpu.isFlagSet(CARRY_FLAG));
+        assertTrue(h.cpu.isFlagSet(NEGATIVE_FLAG));
+    }
+
+    @Test
+    @DisplayName("SBC sets overflow when subtracting a negative from a positive overflows (0x50 - 0xB0)")
+    void sbcSignedOverflow() {
+        CpuHarness h = CpuHarness.program(SBC_IMM, 0xB0);
+        h.cpu.accumulator = 0x50;
+        h.cpu.setFlag(CARRY_FLAG, true);
+
+        h.step();
+
+        assertEquals(0xA0, h.cpu.accumulator);
+        assertTrue(h.cpu.isFlagSet(OVERFLOW_FLAG));
+        assertFalse(h.cpu.isFlagSet(CARRY_FLAG));
+    }
+
+    @Test
     @DisplayName("JMP indirect reads the high byte from the start of the same page when the pointer ends in $FF")
     void jmpIndirectPageBoundaryBug() {
         CpuHarness h = CpuHarness.program(JMP_IND, 0xFF, 0x02);

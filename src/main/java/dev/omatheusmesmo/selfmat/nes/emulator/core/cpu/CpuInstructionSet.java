@@ -57,12 +57,8 @@ public class CpuInstructionSet {
      * for arithmetic operations like ADC and SBC.
      */
     private void updateArithmeticFlags(int result, int operand1, int operand2, boolean isSBC) {
-        // Carry Flag
-        if (isSBC) {
-            cpu.setFlag(CARRY_FLAG, (result >= 0)); // SBC: Carry set if no borrow (result >= 0)
-        } else {
-            cpu.setFlag(CARRY_FLAG, result > BYTE_MASK); // ADC: Carry set if overflow > 255
-        }
+        // Carry Flag: SBC is A + ~M + C, so "no borrow" is exactly "carry out of bit 7", same as ADC
+        cpu.setFlag(CARRY_FLAG, result > BYTE_MASK);
 
         // Zero Flag
         cpu.setFlag(ZERO_FLAG, (result & BYTE_MASK) == INITIAL_VALUE);
@@ -166,7 +162,7 @@ public class CpuInstructionSet {
     public int jsr(Operand op) {
         // Push PC-1 (High then Low)
         int returnAddr = cpu.programCounter - 1;
-        cpu.pushAddress(returnAddr); 
+        cpu.pushAddress(returnAddr);
         cpu.programCounter = op.address();
         return 0;
     }
@@ -180,13 +176,13 @@ public class CpuInstructionSet {
     public int brk(Operand op) {
         // Push PC+1 (High then Low)
         // BRK is a 2-byte instruction (usually padding byte after opcode), PC has already advanced by 1 in fetch
-        cpu.pushAddress(cpu.programCounter); 
-        
+        cpu.pushAddress(cpu.programCounter);
+
         // Push Status with Break (B) flag set
         cpu.push((byte) (cpu.statusRegister | BREAK_COMMAND | UNUSED_FLAG));
-        
+
         cpu.setFlag(INTERRUPT_DISABLE, true);
-        
+
         // Load Interrupt Vector (0xFFFE/F)
         int lo = cpu.read(INTERRUPT_VECTOR_LOW) & BYTE_MASK;
         int hi = cpu.read(INTERRUPT_VECTOR_HIGH) & BYTE_MASK;
@@ -199,7 +195,7 @@ public class CpuInstructionSet {
     public int adc(Operand op) {
         int fetched = cpu.read(op.address()) & BYTE_MASK;
         int sum = cpu.accumulator + fetched + (cpu.isFlagSet(CARRY_FLAG) ? 1 : 0);
-        
+
         updateArithmeticFlags(sum, cpu.accumulator, fetched, false);
         cpu.accumulator = sum & BYTE_MASK;
         return op.pageCrossed() ? 1 : 0;
@@ -210,7 +206,7 @@ public class CpuInstructionSet {
         // SBC is A - M - (1 - C) -> A + (-M - 1) + C -> A + ~M + C
         int inverted = fetched ^ BYTE_MASK;
         int sum = cpu.accumulator + inverted + (cpu.isFlagSet(CARRY_FLAG) ? 1 : 0);
-        
+
         updateArithmeticFlags(sum, cpu.accumulator, fetched, true);
         cpu.accumulator = sum & BYTE_MASK;
         return op.pageCrossed() ? 1 : 0;
