@@ -1,6 +1,6 @@
 # SelfMat-NES-Emulator
 
-![Java](https://img.shields.io/badge/Java-21%2B-blue)
+![Java](https://img.shields.io/badge/Java-25-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
 ## 🎮 Project Overview
@@ -46,7 +46,7 @@ Developing an NES emulator in Java is a challenging task that requires mastering
 
 ## 🛠️ Technologies Used
 
-- **Language**: Java 21+
+- **Language**: Java 25 (LTS)
 - **Tools**: Maven (dependency management), Git (version control)
 - **Libraries**: Specific dependencies can be added for advanced features.
 
