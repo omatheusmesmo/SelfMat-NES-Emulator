@@ -3,6 +3,7 @@ package dev.omatheusmesmo.selfmat.nes.emulator.core.cpu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.memory.Bus;
 
 import static dev.omatheusmesmo.selfmat.nes.emulator.core.cpu.CpuConstants.INTERRUPT_VECTOR_LOW;
+import static dev.omatheusmesmo.selfmat.nes.emulator.core.cpu.CpuConstants.NMI_VECTOR_LOW;
 import static dev.omatheusmesmo.selfmat.nes.emulator.core.cpu.CpuConstants.RESET_VECTOR_LOW;
 
 /**
@@ -43,6 +44,11 @@ final class CpuHarness {
 
     CpuHarness interruptVector(int target) {
         cartridge.setVector(INTERRUPT_VECTOR_LOW, target);
+        return this;
+    }
+
+    CpuHarness nmiVector(int target) {
+        cartridge.setVector(NMI_VECTOR_LOW, target);
         return this;
     }
 
