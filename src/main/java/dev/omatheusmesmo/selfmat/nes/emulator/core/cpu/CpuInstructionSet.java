@@ -174,9 +174,9 @@ public class CpuInstructionSet {
     }
 
     public int brk(Operand op) {
-        // Push PC+1 (High then Low)
-        // BRK is a 2-byte instruction (usually padding byte after opcode), PC has already advanced by 1 in fetch
-        cpu.pushAddress(cpu.programCounter);
+        // BRK is 2 bytes (opcode + padding byte). PC already advanced past the opcode in fetch,
+        // so the return address pushed on the stack must skip the padding byte as well.
+        cpu.pushAddress(cpu.programCounter + 1);
 
         // Push Status with Break (B) flag set
         cpu.push((byte) (cpu.statusRegister | BREAK_COMMAND | UNUSED_FLAG));

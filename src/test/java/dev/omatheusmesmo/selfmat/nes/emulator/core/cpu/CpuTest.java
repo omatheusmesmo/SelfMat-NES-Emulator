@@ -153,6 +153,33 @@ class CpuTest {
     }
 
     @Test
+    @DisplayName("BRK pushes the opcode address + 2 and status with B set, then jumps through the IRQ vector")
+    void brkPushesReturnAddressSkippingPaddingByte() {
+        CpuHarness h = CpuHarness.program(BRK, 0xEA).interruptVector(0x0700);
+
+        int cycles = h.step();
+
+        assertEquals(7, cycles);
+        assertEquals(0x0700, h.cpu.programCounter);
+        assertTrue(h.cpu.isFlagSet(INTERRUPT_DISABLE));
+        assertEquals(0x06, h.peek(STACK_PAGE_START + INITIAL_STACK_POINTER));
+        assertEquals(0x02, h.peek(STACK_PAGE_START + INITIAL_STACK_POINTER - 1));
+        assertEquals(INTERRUPT_DISABLE | BREAK_COMMAND | UNUSED_FLAG, h.peek(STACK_PAGE_START + INITIAL_STACK_POINTER - 2));
+    }
+
+    @Test
+    @DisplayName("RTI after BRK resumes at the instruction following the padding byte")
+    void rtiReturnsPastBrkPaddingByte() {
+        CpuHarness h = CpuHarness.program(BRK, 0xEA, LDA_IMM, 0x42).interruptVector(0x0700);
+        h.load(0x0700, RTI);
+
+        h.step();
+        h.step();
+
+        assertEquals(0x0602, h.cpu.programCounter);
+    }
+
+    @Test
     @DisplayName("LDA absolute,X costs 4 cycles inside a page and 5 when the index crosses a page")
     void absoluteIndexedLoadPageCrossPenalty() {
         CpuHarness inPage = CpuHarness.program(LDX_IMM, 0x01, LDA_ABS_X, 0x00, 0x06);
