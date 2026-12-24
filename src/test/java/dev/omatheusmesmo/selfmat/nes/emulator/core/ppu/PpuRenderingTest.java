@@ -119,15 +119,30 @@ class PpuRenderingTest {
     @Test
     @DisplayName("vertical blank starts at scanline 241 dot 1 and ends at the pre-render line")
     void verticalBlankFlag() {
-        runTo(241, 1);
+        runTo(241, 0);
         assertFalse((status() & VBLANK) != 0);
-        ppu.clock();
+        runTo(241, 2);
         assertTrue((status() & VBLANK) != 0);
         assertFalse((status() & VBLANK) != 0, "reading the status clears the flag");
 
         runTo(241, 2);
         runTo(261, 2);
         assertFalse((status() & VBLANK) != 0);
+    }
+
+    @Test
+    @DisplayName("reading the status one dot before vertical blank cancels it for that frame only")
+    void statusReadSuppressesVerticalBlank() {
+        write(ppu, CONTROL, 0x80);
+        runTo(241, 1);
+        assertFalse((status() & VBLANK) != 0);
+
+        ppu.clock();
+        assertFalse(ppu.nmiAsserted());
+        assertFalse((status() & VBLANK) != 0);
+
+        runTo(241, 2);
+        assertTrue(ppu.nmiAsserted());
     }
 
     @Test

@@ -90,7 +90,7 @@ public class Bus {
         for (int offset = 0; offset < OAM_DMA_LENGTH; offset++) {
             ppu.writeRegister(PPU_OAM_DATA_REGISTER, read(page * OAM_DMA_LENGTH + offset));
         }
-        stallCycles += OAM_DMA_STALL_CYCLES + (apu.onOddCycle() ? 1 : 0);
+        stallCycles += OAM_DMA_STALL_CYCLES + (apu.onOddCycle() ? 0 : 1);
     }
 
     /**

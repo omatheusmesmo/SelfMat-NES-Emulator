@@ -29,7 +29,17 @@ public class CPU {
     /** Processor Status register (8-bit). Contains various flags. */
     int statusRegister;
 
+    private static final int BRK_OPCODE = 0x00;
+    private static final int RTI_OPCODE = 0x40;
+    /** Remaining cycles of an interrupt entry when the hardware chooses which vector to read. */
+    private static final int VECTOR_CHOICE_CYCLE = 3;
+
     private int cyclesRemaining;
+    private int stallCycles;
+    private boolean effectPending;
+    private boolean interruptDetected;
+    private boolean interruptSamplingSkipped;
+    private boolean nmiVectorChosen;
     private boolean nmiPending;
     private boolean irqLine;
 
@@ -56,6 +66,9 @@ public class CPU {
         stackPointer = INITIAL_STACK_POINTER;
         statusRegister = INTERRUPT_DISABLE | UNUSED_FLAG;
         cyclesRemaining = INITIAL_VALUE;
+        stallCycles = INITIAL_VALUE;
+        interruptDetected = false;
+        nmiVectorChosen = false;
         nmiPending = false;
 
         // Reset vector: read 16-bit address from 0xFFFC
@@ -77,8 +90,6 @@ public class CPU {
      * Sets the level of the IRQ line. While the line is asserted and the Interrupt Disable flag is clear,
      * the CPU enters the IRQ handler at each instruction boundary, so the source (for example a mapper)
      * must release the line when the game acknowledges it. NMI has priority over IRQ.
-     * Known simplification: the I flag is read at the boundary, without the one-instruction delay
-     * that real hardware applies after CLI, SEI and PLP.
      * @param asserted True to hold the line low (interrupt requested), false to release it.
      */
     public void setIrqLine(boolean asserted) {
@@ -86,36 +97,92 @@ public class CPU {
     }
 
     /**
-     * Simulates one clock cycle of the CPU.
-     * Fetches and executes a new instruction if no cycles are remaining from the previous one.
-     * Cycles taken by DMA extend the instruction that started the transfer.
+     * Simulates one clock cycle of the CPU. An instruction takes effect on its last cycle, which is when the
+     * hardware performs its data access, so devices see reads and writes at the right moment.
+     * Cycles taken by DMA suspend the CPU between any two of its own.
      */
     public void clock() {
-        if (cyclesRemaining == INITIAL_VALUE) {
-            cyclesRemaining = step();
+        stallCycles += bus.takeStallCycles();
+        if (stallCycles > 0) {
+            stallCycles--;
+            return;
         }
-        cyclesRemaining += bus.takeStallCycles();
+        if (cyclesRemaining == 0) {
+            cyclesRemaining = interruptDetected ? INTERRUPT_CYCLES : nextInstructionCycles();
+            effectPending = true;
+        }
+        if (cyclesRemaining == VECTOR_CHOICE_CYCLE) {
+            nmiVectorChosen = nmiPending;
+        }
+        if (cyclesRemaining == 1) {
+            finishInstruction();
+        }
         cyclesRemaining--;
     }
 
     /**
-     * Executes a single 6502 instruction.
-     * This involves fetching the opcode, decoding it, resolving the operand address,
-     * and dispatching to the appropriate instruction execution logic.
-     * @return The number of CPU cycles consumed by the executed instruction.
+     * Runs on the last cycle of an instruction, and again if a page crossing or a taken branch extends it.
+     * A taken branch that stays in its page does not sample interrupts on the extra cycle.
+     * Interrupts are sampled before the instruction takes effect, so one that changes the Interrupt Disable
+     * flag still lets the next instruction through. Interrupt entries are not sampled: the first instruction
+     * of a handler always executes.
+     */
+    private void finishInstruction() {
+        if (!effectPending) {
+            interruptDetected = interruptSamplingSkipped ? interruptDetected : isInterruptRequested();
+            return;
+        }
+        boolean enteringInterrupt = interruptDetected;
+        interruptDetected = !enteringInterrupt && isInterruptRequested();
+        effectPending = false;
+        if (enteringInterrupt) {
+            serviceInterrupt();
+        } else {
+            int opcode = read(programCounter) & BYTE_MASK;
+            int extraCycles = executeInstruction();
+            cyclesRemaining += extraCycles;
+            interruptSamplingSkipped = extraCycles == 1
+                    && Opcodes.getInstructionMetadata(opcode).addressingMode() == AddressingMode.RELATIVE;
+            if (opcode == RTI_OPCODE) {
+                interruptDetected = isInterruptRequested();
+            } else if (opcode == BRK_OPCODE) {
+                interruptDetected = false;
+            }
+        }
+    }
+
+    /**
+     * Executes a single 6502 instruction, or enters a pending interrupt, without regard to clock cycles.
+     * @return The number of CPU cycles consumed.
      * @throws IllegalStateException if an unknown or unimplemented opcode is encountered.
      */
     public int step() {
-        if (nmiPending) {
-            nmiPending = false;
-            enterInterrupt(programCounter, false, NMI_VECTOR_LOW);
+        nmiVectorChosen = nmiPending;
+        if (isInterruptRequested()) {
+            serviceInterrupt();
             return INTERRUPT_CYCLES;
         }
-        if (irqLine && !isFlagSet(INTERRUPT_DISABLE)) {
-            enterInterrupt(programCounter, false, INTERRUPT_VECTOR_LOW);
-            return INTERRUPT_CYCLES;
-        }
+        int cycles = nextInstructionCycles();
+        return cycles + executeInstruction();
+    }
 
+    private boolean isInterruptRequested() {
+        return nmiPending || (irqLine && !isFlagSet(INTERRUPT_DISABLE));
+    }
+
+    private void serviceInterrupt() {
+        enterInterrupt(programCounter, false);
+    }
+
+    private int nextInstructionCycles() {
+        return Opcodes.getInstructionMetadata(read(programCounter)).cycles();
+    }
+
+    /**
+     * Fetches the opcode, decodes it, resolves the operand address and dispatches to its implementation.
+     * @return The cycles consumed on top of the base count of the opcode.
+     */
+    private int executeInstruction() {
         int opcode = fetch() & BYTE_MASK;
         InstructionMetadata metadata = Opcodes.getInstructionMetadata(opcode);
 
@@ -124,9 +191,7 @@ public class CPU {
         }
 
         Operand operand = resolveAddress(metadata.addressingMode());
-        int extraCycles = instructionSet.execute(metadata, operand);
-
-        return metadata.cycles() + extraCycles;
+        return instructionSet.execute(metadata, operand);
     }
 
     // --- Helper Methods for Memory and Flags (Package-Private for CpuInstructionSet) ---
@@ -226,11 +291,11 @@ public class CPU {
      * status register, sets the Interrupt Disable flag, and loads PC from the given vector.
      * The pushed status always has the Unused bit set. The Break bit is set only for BRK, which is how
      * a handler sharing the IRQ vector can tell a software interrupt from a hardware one.
+     * An NMI that arrives early enough takes over a BRK or IRQ entry already in progress and uses its vector.
      * @param returnAddress The address pushed on the stack for RTI to resume at.
      * @param breakFlag True when the interrupt comes from BRK.
-     * @param vectorLow The address of the low byte of the vector to jump through.
      */
-    void enterInterrupt(int returnAddress, boolean breakFlag, int vectorLow) {
+    void enterInterrupt(int returnAddress, boolean breakFlag) {
         pushAddress(returnAddress);
         int pushedStatus = (statusRegister | UNUSED_FLAG) & ~BREAK_COMMAND;
         if (breakFlag) {
@@ -239,6 +304,8 @@ public class CPU {
         push((byte) pushedStatus);
         setFlag(INTERRUPT_DISABLE, true);
 
+        int vectorLow = nmiVectorChosen ? NMI_VECTOR_LOW : INTERRUPT_VECTOR_LOW;
+        nmiPending &= !nmiVectorChosen;
         int lo = read(vectorLow) & BYTE_MASK;
         int hi = read((vectorLow + 1) & MAX_ADDRESS_VALUE) & BYTE_MASK;
         programCounter = (hi << BITS_PER_BYTE) | lo;

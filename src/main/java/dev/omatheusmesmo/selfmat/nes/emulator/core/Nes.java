@@ -16,6 +16,8 @@ import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.ICartridge;
 public final class Nes {
 
     private static final int PPU_DOTS_PER_CPU_CYCLE = 3;
+    /** The dot of each CPU cycle at which the CPU samples the NMI line, counted from its bus access. */
+    private static final int NMI_SAMPLE_DOT = 1;
 
     private final ICartridge cartridge;
     private final Bus bus;
@@ -45,12 +47,13 @@ public final class Nes {
      */
     public void clock() {
         ppu.clock();
-        updateNmi();
-        if (masterClock % PPU_DOTS_PER_CPU_CYCLE == 0) {
-            bus.apu().clock();
-            cpu.setIrqLine(cartridge.getMapper().irqPending() || bus.apu().irqPending());
-            cpu.clock();
+        long phase = masterClock % PPU_DOTS_PER_CPU_CYCLE;
+        if (phase == NMI_SAMPLE_DOT) {
             updateNmi();
+        } else if (phase == 0) {
+            cpu.setIrqLine(cartridge.getMapper().irqPending() || bus.apu().irqPending());
+            bus.apu().clock();
+            cpu.clock();
             cpuCycles++;
         }
         masterClock++;
@@ -58,7 +61,8 @@ public final class Nes {
 
     /**
      * Requests an NMI on the rising edge of the PPU output. The edge comes from the PPU entering vertical
-     * blank or from the game enabling NMIs while already inside it.
+     * blank or from the game enabling NMIs while already inside it. A status read that clears the flag before
+     * the line is sampled hides the edge, as on hardware.
      */
     private void updateNmi() {
         boolean asserted = ppu.nmiAsserted();

@@ -153,7 +153,7 @@ class BusTest {
 
         bus.write(0x4014, (byte) 0x02);
 
-        assertEquals(513, bus.takeStallCycles());
+        assertEquals(514, bus.takeStallCycles(), "513 cycles plus one to align on an even cycle");
         assertEquals(0, bus.takeStallCycles());
         for (int i = 0; i < 256; i++) {
             bus.write(0x2003, (byte) i);
@@ -253,7 +253,7 @@ class BusTest {
 
         assertEquals(expectedReadValue, bus.read(firstCartridgeAddress));
         assertEquals(firstCartridgeAddress, mockCartridge.getLastCpuReadAddress());
-        
+
         assertEquals(expectedReadValue, bus.read(lastCartridgeAddress));
         assertEquals(lastCartridgeAddress, mockCartridge.getLastCpuReadAddress());
 

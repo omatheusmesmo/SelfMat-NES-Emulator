@@ -10,19 +10,24 @@ final class LengthCounter {
             12, 16, 24, 18, 48, 20, 96, 22, 192, 24, 72, 26, 16, 28, 32, 30
     };
 
+    private static final int NOTHING = -1;
+
     private boolean enabled;
     private boolean halted;
+    private boolean nextHalted;
     private int remaining;
+    private int pendingLoad = NOTHING;
 
     void setEnabled(boolean enabled) {
         this.enabled = enabled;
         if (!enabled) {
             remaining = 0;
+            pendingLoad = NOTHING;
         }
     }
 
     void setHalted(boolean halted) {
-        this.halted = halted;
+        nextHalted = halted;
     }
 
     /**
@@ -30,17 +35,34 @@ final class LengthCounter {
      */
     void load(int registerValue) {
         if (enabled) {
-            remaining = DURATIONS[registerValue >> 3];
+            pendingLoad = DURATIONS[registerValue >> 3];
         }
     }
 
+    /**
+     * Counts down. A load written in this same cycle is lost if the counter was still running.
+     */
     void clockHalfFrame() {
-        if (remaining > 0 && !halted) {
-            remaining--;
+        if (remaining > 0) {
+            pendingLoad = NOTHING;
+            if (!halted) {
+                remaining--;
+            }
+        }
+    }
+
+    /**
+     * Applies the register writes of the previous CPU cycle. Must run after any half frame of this cycle.
+     */
+    void applyWrites() {
+        halted = nextHalted;
+        if (pendingLoad != NOTHING) {
+            remaining = pendingLoad;
+            pendingLoad = NOTHING;
         }
     }
 
     boolean isActive() {
-        return remaining > 0;
+        return remaining > 0 || pendingLoad != NOTHING;
     }
 }
