@@ -16,6 +16,43 @@ In addition to being a tribute to classic video games, this project demonstrates
 
 ---
 
+## ▶️ Running
+
+Requires JDK 25 and Maven.
+
+```bash
+mvn package
+java -jar target/selfmat-nes-emulator-1.0-SNAPSHOT.jar path/to/game.nes
+```
+
+The ROM path is optional: games can also be opened from the **File** menu.
+
+| Key | Action |
+|---|---|
+| Arrows | D-pad |
+| X / Z | A / B |
+| Enter / Backspace | Start / Select |
+| Ctrl+O | Open ROM |
+| Ctrl+P / Ctrl+R | Pause / Reset |
+
+On tiling window managers (Hyprland, Sway, i3) start it with `_JAVA_AWT_WM_NONREPARENTING=1`, otherwise Java does not resize the window content.
+
+### What works
+
+- **CPU**: all official 6502 opcodes, NMI, IRQ and DMA stalls.
+- **PPU**: background with per-pixel scrolling, 8x8 and 8x16 sprites, sprite 0 hit and mid-frame effects.
+- **APU**: both pulse channels, triangle, noise and DMC.
+- **Mappers**: 0 (NROM), 1 (MMC1) and 4 (MMC3).
+
+### Known limitations
+
+- Each CPU instruction takes effect on its first cycle, so effects that depend on exact cycle timing can be slightly off.
+- The MMC3 IRQ counter advances once per rendered scanline instead of following the PPU address lines, so unusual uses of it may misbehave.
+- Unofficial opcodes stop the emulation with an error message.
+- NTSC only, one player, and battery saves are not written to disk.
+
+---
+
 ## 🎓 Emulation and Computer Science
 
 Developing an NES emulator in Java is a challenging task that requires mastering fundamental Computer Science concepts. This project highlights the importance of understanding and applying key areas such as:
