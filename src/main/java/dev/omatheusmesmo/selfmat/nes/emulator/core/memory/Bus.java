@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.memory;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Apu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Controller;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.PpuBus;
@@ -26,23 +27,24 @@ public class Bus {
 
     private static final int APU_IO_START_ADDRESS = 0x4000;
     private static final int APU_IO_END_ADDRESS = 0x401F;
-    private static final int APU_IO_SIZE = 32;
     private static final int APU_OAM_DMA_ADDRESS = 0x4014;
     private static final int OAM_DMA_LENGTH = 256;
     private static final int OAM_DMA_STALL_CYCLES = 513;
     private static final int PPU_OAM_DATA_REGISTER = 4;
+    private static final int APU_STATUS_ADDRESS = 0x4015;
     private static final int APU_CONTROLLER_1_ADDRESS = 0x4016;
     private static final int APU_CONTROLLER_2_ADDRESS = 0x4017;
 
-    /** Upper bits seen when reading a controller. The port does not drive them, so they keep the address high byte. */
-    private static final int CONTROLLER_OPEN_BUS = 0x40;
+    private static final int DMC_FETCH_STALL_CYCLES = 4;
+    /** Value of the data bus bits that no device drives in this range: the high byte of the address just fetched. */
+    private static final byte IO_OPEN_BUS = 0x40;
 
     private static final int CARTRIDGE_END_ADDRESS = 0xFFFF; // End of CPU address space (0xFFFF)
 
     private final byte[] cpuRam = new byte[RAM_SIZE];
-    private final byte[] apuRegisters = new byte[APU_IO_SIZE];
     private final ICartridge cartridge; // Now uses the interface
     private final Ppu ppu;
+    private final Apu apu = new Apu(this::fetchDmcSample);
     private final Controller controller1;
     private final Controller controller2;
 
@@ -71,6 +73,16 @@ public class Bus {
         return cycles;
     }
 
+    /** @return The APU, which lives here because its DMC channel reads samples through the bus. */
+    public Apu apu() {
+        return apu;
+    }
+
+    private int fetchDmcSample(int address) {
+        stallCycles += DMC_FETCH_STALL_CYCLES;
+        return read(address);
+    }
+
     /**
      * Copies a 256-byte page of CPU memory into the PPU sprite memory, halting the CPU meanwhile.
      */
@@ -78,7 +90,7 @@ public class Bus {
         for (int offset = 0; offset < OAM_DMA_LENGTH; offset++) {
             ppu.writeRegister(PPU_OAM_DATA_REGISTER, read(page * OAM_DMA_LENGTH + offset));
         }
-        stallCycles += OAM_DMA_STALL_CYCLES;
+        stallCycles += OAM_DMA_STALL_CYCLES + (apu.onOddCycle() ? 1 : 0);
     }
 
     /**
@@ -103,13 +115,12 @@ public class Bus {
                 // Now, check specific sub-ranges within this 4K block
                 if (address <= APU_IO_END_ADDRESS) {
                     // APU/IO Registers (0x4000 - 0x401F)
-                    if (address == APU_CONTROLLER_1_ADDRESS) {
-                        return (byte) (CONTROLLER_OPEN_BUS | controller1.read());
-                    } else if (address == APU_CONTROLLER_2_ADDRESS) {
-                        return (byte) (CONTROLLER_OPEN_BUS | controller2.read());
-                    } else {
-                        return apuRegisters[address - APU_IO_START_ADDRESS];
-                    }
+                    return switch (address) {
+                        case APU_STATUS_ADDRESS -> apu.readStatus();
+                        case APU_CONTROLLER_1_ADDRESS -> (byte) (IO_OPEN_BUS | controller1.read());
+                        case APU_CONTROLLER_2_ADDRESS -> (byte) (IO_OPEN_BUS | controller2.read());
+                        default -> IO_OPEN_BUS;
+                    };
                 }
                 // Addresses 0x4020-0x4FFF fall through to cartridge
             default: // Catches 0x4020 - 0xFFFF (mostly Cartridge space)
@@ -143,7 +154,7 @@ public class Bus {
                         controller1.setStrobe((data & 1) != 0);
                         controller2.setStrobe((data & 1) != 0);
                     } else {
-                        apuRegisters[address - APU_IO_START_ADDRESS] = data;
+                        apu.writeRegister(address - APU_IO_START_ADDRESS, data);
                     }
                 } else {
                     // Fallthrough to Cartridge if not APU/IO (within 0x4000 block)
