@@ -60,7 +60,7 @@ final class EmulationLoop {
     }
 
     private void run() {
-        try {
+        try (AudioOutput audio = new AudioOutput()) {
             long deadline = System.nanoTime();
             while (running) {
                 if (resetRequested) {
@@ -70,6 +70,7 @@ final class EmulationLoop {
                 if (!paused) {
                     nes.runFrame();
                     onFrame.accept(nes.ppu().frameBuffer());
+                    audio.play(nes.apu());
                 }
                 deadline = waitForNextFrame(deadline);
             }
