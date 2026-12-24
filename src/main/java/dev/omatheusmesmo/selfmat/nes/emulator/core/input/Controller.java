@@ -1,0 +1,46 @@
+package dev.omatheusmesmo.selfmat.nes.emulator.core.input;
+
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * A standard NES controller: a shift register that captures the eight buttons while strobed and then
+ * reports one per read. Buttons may be changed from another thread, usually the one delivering key events.
+ */
+public final class Controller {
+
+    private static final int REPORT_AFTER_LAST_BUTTON = 0x80;
+
+    private final AtomicInteger pressed = new AtomicInteger();
+    private int shiftRegister;
+    private boolean strobe;
+
+    public void setPressed(Button button, boolean down) {
+        pressed.updateAndGet(state -> down ? state | button.mask() : state & ~button.mask());
+    }
+
+    public void releaseAll() {
+        pressed.set(0);
+    }
+
+    /**
+     * Sets the strobe line. While it is high the register keeps following the buttons.
+     */
+    public void setStrobe(boolean high) {
+        if (strobe || high) {
+            shiftRegister = pressed.get();
+        }
+        strobe = high;
+    }
+
+    /**
+     * @return 1 when the next button is pressed, 0 otherwise. After all eight buttons it always returns 1.
+     */
+    public int read() {
+        if (strobe) {
+            return pressed.get() & 1;
+        }
+        int bit = shiftRegister & 1;
+        shiftRegister = shiftRegister >> 1 | REPORT_AFTER_LAST_BUTTON;
+        return bit;
+    }
+}

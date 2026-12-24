@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.cpu.CPU;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Controller;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.memory.Bus;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.PpuBus;
@@ -19,6 +20,8 @@ public final class Nes {
     private final Bus bus;
     private final CPU cpu;
     private final Ppu ppu;
+    private final Controller controller1 = new Controller();
+    private final Controller controller2 = new Controller();
 
     private long masterClock;
     private long cpuCycles;
@@ -31,7 +34,7 @@ public final class Nes {
     public Nes(ICartridge cartridge) {
         this.cartridge = cartridge;
         this.ppu = new Ppu(new PpuBus(cartridge));
-        this.bus = new Bus(cartridge, ppu);
+        this.bus = new Bus(cartridge, ppu, controller1, controller2);
         this.cpu = new CPU(bus);
     }
 
@@ -102,6 +105,16 @@ public final class Nes {
     /** @return The PPU. */
     public Ppu ppu() {
         return ppu;
+    }
+
+    /** @return The controller in the first port. */
+    public Controller controller1() {
+        return controller1;
+    }
+
+    /** @return The controller in the second port. */
+    public Controller controller2() {
+        return controller2;
     }
 
     /** @return The system bus. */

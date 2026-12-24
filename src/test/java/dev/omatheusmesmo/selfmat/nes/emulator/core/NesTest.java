@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Button;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.ICartridge;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.RomLoader;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,6 +75,41 @@ class NesTest {
         }
 
         assertEquals(CPU_CYCLES_IN_THREE_FRAMES, nes.cpuCycles());
+    }
+
+    @Test
+    @DisplayName("nestest draws its menu, reacts to Start and reports every official opcode as correct")
+    void nestestRunsFromItsMenu() {
+        runFrames(20);
+        assertEquals("Run all tests", nametableText(4, 7, 13));
+
+        nes.controller1().setPressed(Button.START, true);
+        runFrames(5);
+        nes.controller1().setPressed(Button.START, false);
+        runFrames(120);
+
+        for (int row = 4; row <= 17; row++) {
+            assertEquals("OK", nametableText(row, 4, 2), "menu row " + row);
+        }
+    }
+
+    private void runFrames(int count) {
+        for (int i = 0; i < count; i++) {
+            nes.runFrame();
+        }
+    }
+
+    private String nametableText(int row, int column, int length) {
+        int address = 0x2000 + row * 32 + column;
+        nes.bus().read(0x2002);
+        nes.bus().write(0x2006, (byte) (address >> 8));
+        nes.bus().write(0x2006, (byte) address);
+        nes.bus().read(0x2007);
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < length; i++) {
+            text.append((char) nes.bus().read(0x2007));
+        }
+        return text.toString();
     }
 
     @Test

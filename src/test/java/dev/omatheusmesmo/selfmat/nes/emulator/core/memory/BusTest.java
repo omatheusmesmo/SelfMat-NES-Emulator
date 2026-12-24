@@ -1,5 +1,9 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.memory;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Button;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Controller;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.PpuBus;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.ICartridge;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.NESFileHeader;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.Mapper;
@@ -163,23 +167,21 @@ class BusTest {
     }
 
     @Test
-    @DisplayName("Should handle writes to Controller 1 and 2 addresses without error")
-    void shouldHandleControllerWrites() {
-        final int controller1Address = 0x4016;
-        final int controller2Address = 0x4017;
-        final byte arbitraryData = (byte) 0x01; // Any data
+    @DisplayName("Should strobe both controllers through $4016 and read each one from its own port")
+    void shouldRouteControllers() {
+        Controller controller1 = new Controller();
+        Controller controller2 = new Controller();
+        bus = new Bus(mockCartridge, new Ppu(new PpuBus(mockCartridge)), controller1, controller2);
+        controller1.setPressed(Button.A, true);
+        controller2.setPressed(Button.B, true);
 
-        assertDoesNotThrow(() -> bus.write(controller1Address, arbitraryData));
-        assertDoesNotThrow(() -> bus.write(controller2Address, arbitraryData));
-    }
+        bus.write(0x4016, (byte) 1);
+        bus.write(0x4016, (byte) 0);
 
-    @Test
-    @DisplayName("Should return 0 for Controller 1 and 2 reads (stubbed)")
-    void shouldReturnZeroForControllerReads() {
-        final int controller1Address = 0x4016;
-        final int controller2Address = 0x4017;
-        assertEquals((byte) 0x00, bus.read(controller1Address));
-        assertEquals((byte) 0x00, bus.read(controller2Address));
+        assertEquals(0x41, bus.read(0x4016));
+        assertEquals(0x40, bus.read(0x4016));
+        assertEquals(0x40, bus.read(0x4017));
+        assertEquals(0x41, bus.read(0x4017));
     }
 
     // --- Cartridge Delegation Tests ---
