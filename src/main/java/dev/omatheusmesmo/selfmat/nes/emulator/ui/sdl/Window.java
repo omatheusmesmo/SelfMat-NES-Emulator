@@ -1,0 +1,169 @@
+package dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl;
+
+import java.lang.foreign.Arena;
+import java.lang.foreign.FunctionDescriptor;
+import java.lang.foreign.MemorySegment;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.nio.file.Path;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.Consumer;
+
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BOOLEAN;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
+/**
+ * The application window, its canvas and its input. Must be created and used on the main thread.
+ */
+public final class Window implements AutoCloseable {
+
+    private static final int EVENT_BYTES = 128;
+
+    private static final int QUIT = 0x100;
+    private static final int FOCUS_LOST = 0x20F;
+    private static final int KEY_DOWN = 0x300;
+    private static final int KEY_UP = 0x301;
+    private static final int MOUSE_MOTION = 0x400;
+    private static final int MOUSE_BUTTON_DOWN = 0x401;
+    private static final int MOUSE_WHEEL = 0x403;
+    private static final int GAMEPAD_BUTTON_DOWN = 0x651;
+    private static final int GAMEPAD_BUTTON_UP = 0x652;
+    private static final int GAMEPAD_ADDED = 0x653;
+    private static final int DROP_FILE = 0x1000;
+
+    private static final int WINDOW_WIDTH = 1280;
+    private static final int WINDOW_HEIGHT = 800;
+
+    private static final Queue<Path> CHOSEN_FOLDERS = new ConcurrentLinkedQueue<>();
+    private static final MemorySegment FOLDER_CALLBACK = createFolderCallback();
+
+    private final Arena arena = Arena.ofAuto();
+    private final MemorySegment event = arena.allocate(EVENT_BYTES, Long.BYTES);
+    private final MemorySegment handle;
+    private final Canvas canvas;
+    private boolean fullscreen;
+
+    public Window(String title) {
+        Sdl.init(Sdl.INIT_VIDEO | Sdl.INIT_GAMEPAD);
+        handle = Sdl.createWindow(arena.allocateFrom(title), WINDOW_WIDTH, WINDOW_HEIGHT,
+                Sdl.WINDOW_RESIZABLE | Sdl.WINDOW_HIGH_PIXEL_DENSITY);
+        canvas = new Canvas(handle);
+    }
+
+    public Canvas canvas() {
+        return canvas;
+    }
+
+    public void setTitle(String title) {
+        try (Arena temporary = Arena.ofConfined()) {
+            Sdl.setWindowTitle(handle, temporary.allocateFrom(title));
+        }
+    }
+
+    /**
+     * @param pixels A square image as 0xAARRGGBB pixels.
+     */
+    public void setIcon(int[] pixels, int size) {
+        byte[] bytes = new byte[pixels.length * Integer.BYTES];
+        for (int i = 0; i < pixels.length; i++) {
+            bytes[i * 4] = (byte) (pixels[i] >> 16);
+            bytes[i * 4 + 1] = (byte) (pixels[i] >> 8);
+            bytes[i * 4 + 2] = (byte) pixels[i];
+            bytes[i * 4 + 3] = (byte) (pixels[i] >> 24);
+        }
+        MemorySegment data = arena.allocateFrom(JAVA_BYTE, bytes);
+        MemorySegment surface = Sdl.createSurfaceFrom(size, size, Sdl.PIXELFORMAT_RGBA32, data, size * Integer.BYTES);
+        if (!Sdl.isNull(surface)) {
+            Sdl.setWindowIcon(handle, surface);
+        }
+    }
+
+    public void toggleFullscreen() {
+        fullscreen = !fullscreen;
+        Sdl.setWindowFullscreen(handle, fullscreen);
+    }
+
+    /**
+     * Opens the folder picker of the system. The choice arrives later as a {@link Event.FileDropped}.
+     */
+    public void chooseFolder() {
+        Sdl.showOpenFolderDialog(FOLDER_CALLBACK, handle);
+    }
+
+    /**
+     * Delivers everything that happened since the last call.
+     */
+    public void pollEvents(Consumer<Event> listener) {
+        for (Path folder = CHOSEN_FOLDERS.poll(); folder != null; folder = CHOSEN_FOLDERS.poll()) {
+            listener.accept(new Event.FileDropped(folder));
+        }
+        while (Sdl.pollEvent(event)) {
+            Event translated = translate(event.get(JAVA_INT, 0));
+            if (translated != null) {
+                listener.accept(translated);
+            }
+        }
+    }
+
+    @Override
+    public void close() {
+        Sdl.quit();
+    }
+
+    /**
+     * Reads the fields of the C structure that belongs to each event type.
+     * @return The event, or null when the interface has no use for it.
+     */
+    private Event translate(int type) {
+        return switch (type) {
+            case QUIT -> new Event.Quit();
+            case FOCUS_LOST -> new Event.FocusLost();
+            case KEY_DOWN, KEY_UP ->
+                    new Event.Key(event.get(JAVA_INT, 24), event.get(JAVA_BOOLEAN, 36), event.get(JAVA_BOOLEAN, 37));
+            case MOUSE_MOTION -> pointer(false);
+            case MOUSE_BUTTON_DOWN -> pointer(true);
+            case MOUSE_WHEEL -> new Event.Wheel(event.get(JAVA_FLOAT, 28));
+            case GAMEPAD_BUTTON_DOWN, GAMEPAD_BUTTON_UP ->
+                    new Event.PadButton(event.get(JAVA_BYTE, 20), event.get(JAVA_BOOLEAN, 21));
+            case GAMEPAD_ADDED -> {
+                Sdl.openGamepad(event.get(JAVA_INT, 16));
+                yield null;
+            }
+            case DROP_FILE -> new Event.FileDropped(Path.of(Sdl.string(event.get(ADDRESS, 40))));
+            default -> null;
+        };
+    }
+
+    private static MemorySegment createFolderCallback() {
+        try {
+            MethodHandle target = MethodHandles.lookup().findStatic(Window.class, "folderChosen",
+                    MethodType.methodType(void.class, MemorySegment.class, MemorySegment.class, int.class));
+            return Sdl.callback(target, FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, JAVA_INT), Arena.global());
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Called from C with a null-terminated array of paths, which is null on failure and empty when cancelled.
+     */
+    private static void folderChosen(MemorySegment userData, MemorySegment paths, int filter) {
+        if (Sdl.isNull(paths)) {
+            return;
+        }
+        String first = Sdl.string(paths.reinterpret(ADDRESS.byteSize()).get(ADDRESS, 0));
+        if (!first.isEmpty()) {
+            CHOSEN_FOLDERS.add(Path.of(first));
+        }
+    }
+
+    private Event.Pointer pointer(boolean pressed) {
+        float units = canvas.unitsPerPixel() * Sdl.getWindowPixelDensity(handle);
+        return new Event.Pointer(event.get(JAVA_FLOAT, 28) * units, event.get(JAVA_FLOAT, 32) * units, pressed);
+    }
+}
