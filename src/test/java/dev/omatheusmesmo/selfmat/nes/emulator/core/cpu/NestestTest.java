@@ -21,8 +21,8 @@ import static org.junit.jupiter.api.Assertions.fail;
 /**
  * Runs Kevin Horton's nestest ROM in automation mode and compares the CPU state before every
  * instruction against the reference nestest.log, line by line.
- * Only the official-opcode section is compared: line 5004 of the log is the first unofficial opcode.
- * The PPU column is ignored because the PPU is not implemented yet.
+ * The log covers the official opcodes first and the unofficial ones from line 5004 on.
+ * The PPU column is ignored because the test runs the CPU without the rest of the console.
  */
 class NestestTest {
 
@@ -30,15 +30,15 @@ class NestestTest {
     private static final String LOG_RESOURCE = "/nestest/nestest.log";
     private static final int AUTOMATION_START_ADDRESS = 0xC000;
     private static final int CYCLES_AFTER_RESET = 7;
-    private static final int OFFICIAL_OPCODE_LINES = 5003;
     private static final int RESULT_BYTE_OFFICIAL = 0x0002;
+    private static final int RESULT_BYTE_UNOFFICIAL = 0x0003;
 
     private static final Pattern LOG_LINE = Pattern.compile(
             "^([0-9A-F]{4}) .* A:([0-9A-F]{2}) X:([0-9A-F]{2}) Y:([0-9A-F]{2}) P:([0-9A-F]{2}) SP:([0-9A-F]{2}) PPU:.* CYC:(\\d+)$");
 
     @Test
-    @DisplayName("CPU matches nestest.log for every official opcode and reports no failure in $02")
-    void officialOpcodesMatchReferenceTrace() throws IOException, URISyntaxException {
+    @DisplayName("CPU matches every line of nestest.log and reports no failure in $02 and $03")
+    void cpuMatchesReferenceTrace() throws IOException, URISyntaxException {
         List<String> reference = Files.readAllLines(resourcePath(LOG_RESOURCE));
         ICartridge cartridge = new RomLoader().loadRom(resourcePath(ROM_RESOURCE).toString());
         Bus bus = new Bus(cartridge);
@@ -46,7 +46,7 @@ class NestestTest {
         cpu.programCounter = AUTOMATION_START_ADDRESS;
         long cycles = CYCLES_AFTER_RESET;
 
-        for (int line = 0; line < OFFICIAL_OPCODE_LINES; line++) {
+        for (int line = 0; line < reference.size(); line++) {
             String expected = expectedState(reference.get(line));
             String actual = actualState(cpu, cycles);
             if (!expected.equals(actual)) {
@@ -57,6 +57,8 @@ class NestestTest {
 
         assertEquals(0x00, bus.read(RESULT_BYTE_OFFICIAL) & 0xFF,
                 "nestest reported a failing test code in byte $02 (see nestest.txt for the code table)");
+        assertEquals(0x00, bus.read(RESULT_BYTE_UNOFFICIAL) & 0xFF,
+                "nestest reported a failing test code in byte $03 (see nestest.txt for the code table)");
     }
 
     private static String expectedState(String logLine) {
