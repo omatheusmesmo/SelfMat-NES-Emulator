@@ -39,7 +39,6 @@ public class MMC1Mapper extends Mapper {
         super(mapperNumber, prgRomSizeBytes, chrDataSizeBytes, isVerticalMirroring);
         // MMC1 often has 8KB of PRG RAM, which can be enabled/disabled.
         this.prgRamData = new byte[8 * 1024];
-        reset();
     }
 
     @Override

@@ -40,7 +40,6 @@ public class MMC3Mapper extends Mapper {
     public MMC3Mapper(int mapperNumber, int prgRomSizeBytes, int chrDataSizeBytes, boolean isVerticalMirroring) {
         super(mapperNumber, prgRomSizeBytes, chrDataSizeBytes, isVerticalMirroring);
         this.prgRamData = new byte[8 * 1024]; // MMC3 typically has 8KB PRG RAM
-        reset();
     }
 
     @Override
@@ -104,6 +103,7 @@ public class MMC3Mapper extends Mapper {
                     bankSelectRegister = data & 0x07;
                     prgBankMode = (data & 0x40) != 0;
                     chrInversionMode = (data & 0x80) != 0;
+                    updateBankOffsets();
                 } else { // $8001-$9FFF, odd: Bank Data
                     updateBankData(data);
                 }
@@ -116,7 +116,7 @@ public class MMC3Mapper extends Mapper {
                 }
             } else if (address <= 0xDFFF) { // IRQ Control
                 if (!isOdd) { // $C000-$DFFE, even: IRQ Latch
-                    irqLatchValue = data;
+                    irqLatchValue = data & 0xFF;
                 } else { // $C001-$DFFF, odd: IRQ Reload
                     irqCounter = 0;
                     irqReloadFlag = true;
@@ -136,11 +136,11 @@ public class MMC3Mapper extends Mapper {
         switch (bankSelectRegister) {
             // CHR Banks
             case 0: case 1: case 2: case 3: case 4: case 5:
-                chrBankRegisters[bankSelectRegister] = data;
+                chrBankRegisters[bankSelectRegister] = data & 0xFF;
                 break;
             // PRG Banks
             case 6: case 7:
-                prgBankRegisters[bankSelectRegister - 6] = data;
+                prgBankRegisters[bankSelectRegister - 6] = data & 0xFF;
                 break;
         }
         updateBankOffsets();
@@ -151,17 +151,20 @@ public class MMC3Mapper extends Mapper {
         int prgBankCount = prgRomData.length / 0x2000; // Number of 8KB banks
         int fixedBank = (prgBankCount - 1) * 0x2000; // Last 8KB bank is always fixed at $E000
 
+        int switchableBank0 = (prgBankRegisters[0] & 0x3F) % prgBankCount * 0x2000;
+        int switchableBank1 = (prgBankRegisters[1] & 0x3F) % prgBankCount * 0x2000;
+
         if (!prgBankMode) {
             // $8000 is swappable, $C000 is fixed to the second-to-last bank
-            prgBankOffsets[0] = (prgBankRegisters[0] & 0x3F) * 0x2000;
-            prgBankOffsets[1] = (prgBankRegisters[1] & 0x3F) * 0x2000;
+            prgBankOffsets[0] = switchableBank0;
+            prgBankOffsets[1] = switchableBank1;
             prgBankOffsets[2] = (prgBankCount - 2) * 0x2000;
             prgBankOffsets[3] = fixedBank;
         } else {
             // $C000 is swappable, $8000 is fixed to the second-to-last bank
             prgBankOffsets[0] = (prgBankCount - 2) * 0x2000;
-            prgBankOffsets[1] = (prgBankRegisters[1] & 0x3F) * 0x2000;
-            prgBankOffsets[2] = (prgBankRegisters[0] & 0x3F) * 0x2000;
+            prgBankOffsets[1] = switchableBank1;
+            prgBankOffsets[2] = switchableBank0;
             prgBankOffsets[3] = fixedBank;
         }
 
@@ -212,21 +215,27 @@ public class MMC3Mapper extends Mapper {
 
     /**
      * This method is the core of the MMC3's IRQ system.
-     * It should be called by the PPU at the end of every visible scanline.
+     * It should be called by the PPU once per rendered scanline (visible lines and the pre-render line).
+     * The counter reloads from the latch when it is already zero or when a reload was requested.
      * @return true if an IRQ should be triggered, false otherwise.
      */
     @Override
     public boolean onScanline() {
-        if (irqReloadFlag) {
+        if (irqCounter == 0 || irqReloadFlag) {
             irqCounter = irqLatchValue;
             irqReloadFlag = false;
-        } else if (irqCounter > 0) {
+        } else {
             irqCounter--;
         }
 
         if (irqCounter == 0 && irqEnabled) {
             irqPending = true;
         }
+        return irqPending;
+    }
+
+    @Override
+    public boolean irqPending() {
         return irqPending;
     }
 }
