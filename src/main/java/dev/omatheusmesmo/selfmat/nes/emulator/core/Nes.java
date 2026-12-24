@@ -7,6 +7,7 @@ import dev.omatheusmesmo.selfmat.nes.emulator.core.memory.Bus;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.PpuBus;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.ICartridge;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.Mapper;
 
 /**
  * The console: owns the components and the master clock that keeps them in step.
@@ -19,13 +20,15 @@ public final class Nes {
     /** The dot of each CPU cycle at which the CPU samples the NMI line, counted from its bus access. */
     private static final int NMI_SAMPLE_DOT = 1;
 
-    private final ICartridge cartridge;
+    private final Mapper mapper;
     private final Bus bus;
     private final CPU cpu;
     private final Ppu ppu;
     private final Controller controller1 = new Controller();
     private final Controller controller2 = new Controller();
 
+    /** Dots since the last CPU cycle. */
+    private int cpuPhase;
     private long masterClock;
     private long cpuCycles;
     private boolean nmiAsserted;
@@ -35,7 +38,7 @@ public final class Nes {
      * @param cartridge The game cartridge to run.
      */
     public Nes(ICartridge cartridge) {
-        this.cartridge = cartridge;
+        this.mapper = cartridge.getMapper();
         this.ppu = new Ppu(new PpuBus(cartridge));
         this.bus = new Bus(cartridge, ppu, controller1, controller2);
         this.cpu = new CPU(bus);
@@ -46,17 +49,19 @@ public final class Nes {
      * dot after it. The relative alignment of CPU and PPU at power-on varies on real hardware.
      */
     public void clock() {
-        long phase = masterClock % PPU_DOTS_PER_CPU_CYCLE;
-        boolean irqAsserted = cartridge.getMapper().irqPending() || bus.apu().irqPending();
-        ppu.clock();
-        if (phase == NMI_SAMPLE_DOT) {
-            updateNmi();
-        } else if (phase == 0) {
-            cpu.setIrqLine(irqAsserted);
+        if (cpuPhase == 0) {
+            cpu.setIrqLine(mapper.irqPending() || bus.apu().irqPending());
+            ppu.clock();
             bus.apu().clock();
             cpu.clock();
             cpuCycles++;
+        } else {
+            ppu.clock();
+            if (cpuPhase == NMI_SAMPLE_DOT) {
+                updateNmi();
+            }
         }
+        cpuPhase = cpuPhase == PPU_DOTS_PER_CPU_CYCLE - 1 ? 0 : cpuPhase + 1;
         masterClock++;
     }
 
@@ -90,6 +95,7 @@ public final class Nes {
         cpu.reset();
         ppu.reset();
         bus.apu().reset();
+        cpuPhase = 0;
         masterClock = 0;
         cpuCycles = 0;
         nmiAsserted = false;

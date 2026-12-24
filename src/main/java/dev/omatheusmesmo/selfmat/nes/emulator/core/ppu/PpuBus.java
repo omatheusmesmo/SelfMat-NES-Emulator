@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.ppu;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.ICartridge;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.Mapper;
 
 /**
  * The 14-bit address space of the PPU: pattern tables on the cartridge ($0000-$1FFF), nametables in VRAM
@@ -15,7 +16,7 @@ public final class PpuBus {
     private static final int NAMETABLE_COUNT = 4;
     private static final int PALETTE_SIZE = 32;
 
-    private final ICartridge cartridge;
+    private final Mapper mapper;
     private final byte[] vram = new byte[NAMETABLE_COUNT * NAMETABLE_SIZE];
     private final byte[] palette = new byte[PALETTE_SIZE];
 
@@ -23,13 +24,13 @@ public final class PpuBus {
      * @param cartridge The cartridge that provides the pattern tables and decides the nametable mirroring.
      */
     public PpuBus(ICartridge cartridge) {
-        this.cartridge = cartridge;
+        this.mapper = cartridge.getMapper();
     }
 
     int read(int address) {
         address &= ADDRESS_MASK;
         if (address < NAMETABLES_START) {
-            return cartridge.getMapper().ppuRead(address) & 0xFF;
+            return mapper.ppuRead(address) & 0xFF;
         }
         if (address < PALETTE_START) {
             return vram[vramIndex(address)] & 0xFF;
@@ -40,7 +41,7 @@ public final class PpuBus {
     void write(int address, int data) {
         address &= ADDRESS_MASK;
         if (address < NAMETABLES_START) {
-            cartridge.getMapper().ppuWrite(address, (byte) data);
+            mapper.ppuWrite(address, (byte) data);
         } else if (address < PALETTE_START) {
             vram[vramIndex(address)] = (byte) data;
         } else {
@@ -60,7 +61,7 @@ public final class PpuBus {
      * Shows an address to the cartridge, which sees the bus even when no data is transferred.
      */
     void announce(int address, long dot) {
-        cartridge.getMapper().onPpuAddress(address & ADDRESS_MASK, dot);
+        mapper.onPpuAddress(address & ADDRESS_MASK, dot);
     }
 
     /**
@@ -68,7 +69,7 @@ public final class PpuBus {
      */
     private int vramIndex(int address) {
         int table = (address >> 10) & 0b11;
-        int bank = switch (cartridge.getMapper().getMirroringMode()) {
+        int bank = switch (mapper.getMirroringMode()) {
             case HORIZONTAL -> table >> 1;
             case VERTICAL -> table & 1;
             case SINGLE_SCREEN_LOWER -> 0;

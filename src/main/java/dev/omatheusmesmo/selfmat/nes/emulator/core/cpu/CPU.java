@@ -28,6 +28,8 @@ public class CPU {
     int stackPointer;
     /** Processor Status register (8-bit). Contains various flags. */
     int statusRegister;
+    /** Whether the operand address of the current instruction is in a different page from its base address. */
+    boolean pageCrossed;
 
     private static final int BRK_OPCODE = 0x00;
     private static final int RTI_OPCODE = 0x40;
@@ -190,8 +192,8 @@ public class CPU {
             throw new IllegalStateException(String.format("Unknown opcode: 0x%02X at PC: 0x%04X", opcode, (programCounter - 1) & MAX_ADDRESS_VALUE));
         }
 
-        Operand operand = resolveAddress(metadata.addressingMode());
-        return instructionSet.execute(metadata, operand);
+        int address = resolveAddress(metadata.addressingMode());
+        return instructionSet.execute(metadata.mnemonic(), address);
     }
 
     // --- Helper Methods for Memory and Flags (Package-Private for CpuInstructionSet) ---
@@ -314,70 +316,51 @@ public class CPU {
     // --- Addressing Modes Resolution ---
 
     /**
-     * Resolves the effective memory address for the current instruction's operand
-     * based on the specified addressing mode. This method also advances the
-     * Program Counter as necessary for multi-byte operands.
-     * @param addressingMode The addressing mode to use.
-     * @return An Operand containing the 16-bit effective memory address and page crossing status.
+     * Resolves the operand address of the current instruction, consuming its operand bytes, and records in
+     * {@link #pageCrossed} whether indexing left the page of the base address.
+     * @return The 16-bit effective address, or {@link CpuConstants#ACCUMULATOR_SENTINEL}.
      */
-    private Operand resolveAddress(AddressingMode addressingMode) {
+    private int resolveAddress(AddressingMode addressingMode) {
+        pageCrossed = false;
         return switch (addressingMode) {
-            case IMMEDIATE -> new Operand(programCounter++, false);
-            case ZERO_PAGE -> new Operand(fetch() & BYTE_MASK, false);
-            case ABSOLUTE -> {
-                int lo = fetch() & BYTE_MASK;
-                int hi = fetch() & BYTE_MASK;
-                yield new Operand((hi << BITS_PER_BYTE) | lo, false);
-            }
-            case ZERO_PAGE_X -> new Operand((fetch() + indexX) & BYTE_MASK, false);
-            case ZERO_PAGE_Y -> new Operand((fetch() + indexY) & BYTE_MASK, false);
-            case ABSOLUTE_X -> {
-                int lo = fetch() & BYTE_MASK;
-                int hi = fetch() & BYTE_MASK;
-                int base = (hi << BITS_PER_BYTE) | lo;
-                int effective = (base + indexX) & MAX_ADDRESS_VALUE;
-                yield new Operand(effective, (base & 0xFF00) != (effective & 0xFF00));
-            }
-            case ABSOLUTE_Y -> {
-                int lo = fetch() & BYTE_MASK;
-                int hi = fetch() & BYTE_MASK;
-                int base = (hi << BITS_PER_BYTE) | lo;
-                int effective = (base + indexY) & MAX_ADDRESS_VALUE;
-                yield new Operand(effective, (base & 0xFF00) != (effective & 0xFF00));
-            }
+            case IMMEDIATE -> programCounter++;
+            case ZERO_PAGE -> fetch() & BYTE_MASK;
+            case ZERO_PAGE_X -> (fetch() + indexX) & BYTE_MASK;
+            case ZERO_PAGE_Y -> (fetch() + indexY) & BYTE_MASK;
+            case ABSOLUTE -> fetchAddress();
+            case ABSOLUTE_X -> offsetAddress(fetchAddress(), indexX);
+            case ABSOLUTE_Y -> offsetAddress(fetchAddress(), indexY);
             case RELATIVE -> {
-                int offset = fetch() & BYTE_MASK;
-                if (offset > SIGNED_BYTE_MAX) offset -= BYTE_WRAP;
-                int base = programCounter;
-                int effective = (base + offset) & MAX_ADDRESS_VALUE;
-                yield new Operand(effective, (base & 0xFF00) != (effective & 0xFF00));
+                int offset = fetch();
+                yield offsetAddress(programCounter, offset);
             }
-            case INDIRECT -> {
-                int lo = fetch() & BYTE_MASK;
-                int hi = fetch() & BYTE_MASK;
-                int pointer = (hi << BITS_PER_BYTE) | lo;
-                int effectiveLo = read(pointer) & BYTE_MASK;
-                // Emulates 6502 JMP Indirect Page Boundary Bug:
-                // if the low byte of the pointer is 0xFF, the high byte is fetched from the start of the current page.
-                int effectiveHi = read((pointer & 0xFF00) | ((pointer + 1) & BYTE_MASK)) & BYTE_MASK;
-                yield new Operand((effectiveHi << BITS_PER_BYTE) | effectiveLo, false);
-            }
-            case INDIRECT_INDEXED -> {
-                int ptr = fetch() & BYTE_MASK;
-                int baseLo = read(ptr) & BYTE_MASK;
-                int baseHi = read((ptr + 1) & BYTE_MASK) & BYTE_MASK;
-                int baseAddress = (baseHi << BITS_PER_BYTE) | baseLo;
-                int effective = (baseAddress + indexY) & MAX_ADDRESS_VALUE;
-                yield new Operand(effective, (baseAddress & 0xFF00) != (effective & 0xFF00));
-            }
-            case INDEXED_INDIRECT -> {
-                int pointer = (fetch() + indexX) & BYTE_MASK;
-                int effectiveLo = read(pointer) & BYTE_MASK;
-                int effectiveHi = read((pointer + 1) & BYTE_MASK) & BYTE_MASK;
-                yield new Operand((effectiveHi << BITS_PER_BYTE) | effectiveLo, false);
-            }
-            case ACCUMULATOR -> new Operand(ACCUMULATOR_SENTINEL, false);
-            default -> new Operand(INITIAL_VALUE, false);
+            case INDIRECT -> readAddressWithinPage(fetchAddress());
+            case INDIRECT_INDEXED -> offsetAddress(readAddressWithinPage(fetch() & BYTE_MASK), indexY);
+            case INDEXED_INDIRECT -> readAddressWithinPage((fetch() + indexX) & BYTE_MASK);
+            case ACCUMULATOR -> ACCUMULATOR_SENTINEL;
+            default -> INITIAL_VALUE;
         };
+    }
+
+    private int fetchAddress() {
+        int lo = fetch() & BYTE_MASK;
+        int hi = fetch() & BYTE_MASK;
+        return (hi << BITS_PER_BYTE) | lo;
+    }
+
+    private int offsetAddress(int base, int offset) {
+        int effective = (base + offset) & MAX_ADDRESS_VALUE;
+        pageCrossed = (base & 0xFF00) != (effective & 0xFF00);
+        return effective;
+    }
+
+    /**
+     * Reads a 16-bit address. When the pointer is the last byte of a page, the high byte comes from the start of
+     * that same page: this is how zero page pointers wrap, and also the bug of the indirect JMP.
+     */
+    private int readAddressWithinPage(int pointer) {
+        int lo = read(pointer) & BYTE_MASK;
+        int hi = read((pointer & 0xFF00) | ((pointer + 1) & BYTE_MASK)) & BYTE_MASK;
+        return (hi << BITS_PER_BYTE) | lo;
     }
 }
