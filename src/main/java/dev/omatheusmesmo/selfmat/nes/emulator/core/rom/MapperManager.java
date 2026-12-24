@@ -30,6 +30,13 @@ public class MapperManager {
     }
 
     /**
+     * @return Whether cartridges with this iNES mapper number can be loaded.
+     */
+    public static boolean isSupported(int mapperNumber) {
+        return factories.containsKey(mapperNumber);
+    }
+
+    /**
      * Creates and returns the appropriate Mapper instance using a registered factory.
      *
      * @param mapperNumber        The iNES mapper number from the ROM header.

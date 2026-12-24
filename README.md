@@ -1,7 +1,9 @@
-# SelfMat-NES-Emulator
+# SelfMat NES
 
 ![Java](https://img.shields.io/badge/Java-25-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)
+
+![The library, with the selected game running as its own preview](docs/library.png)
 
 ## 🎮 Project Overview
 
@@ -18,24 +20,35 @@ In addition to being a tribute to classic video games, this project demonstrates
 
 ## ▶️ Running
 
-Requires JDK 25 and Maven.
+Requires JDK 25, Maven and [SDL3](https://www.libsdl.org/) (tested with 3.4), which draws the window, plays the sound and reads the gamepads. Install SDL3 with your package manager, for example `pacman -S sdl3` or `brew install sdl3`.
 
 ```bash
 mvn package
-java -jar target/selfmat-nes-emulator-1.0-SNAPSHOT.jar path/to/game.nes
+java -jar target/selfmat-nes-emulator-1.0-SNAPSHOT.jar path/to/games
 ```
 
-The ROM path is optional: games can also be opened from the **File** menu.
+The path is optional and can be a folder or a single `.nes` file. Files and folders can also be dropped on the window. The last folder is remembered in `~/.config/selfmat-nes/settings.properties`.
 
-| Key | Action |
+The library plays the selected game silently as its own preview. Press Enter to play it with sound.
+
+| Keyboard | Gamepad | In the game |
+|---|---|---|
+| Arrows | D-pad | D-pad |
+| X / Z | Right / bottom button | A / B |
+| Enter / Backspace | Start / Back | Start / Select |
+| Esc | Top or guide button | Pause menu |
+
+| Keyboard | Anywhere |
 |---|---|
-| Arrows | D-pad |
-| X / Z | A / B |
-| Enter / Backspace | Start / Select |
-| Ctrl+O | Open ROM |
-| Ctrl+P / Ctrl+R | Pause / Reset |
+| C | CRT effect on or off |
+| F11 | Fullscreen |
+| O | Choose a folder (library only) |
 
-On tiling window managers (Hyprland, Sway, i3) start it with `_JAVA_AWT_WM_NONREPARENTING=1`, otherwise Java does not resize the window content.
+### Interface
+
+There is no UI toolkit and no JNI: the interface is drawn by Java, which calls SDL3 through the Foreign Function & Memory API. The CRT effect is a shader that runs on the GPU, and the emulator works without it where SDL has no GPU renderer.
+
+The font atlas and the compiled shader are committed under `src/main/resources/ui`. After changing the font or `tools/crt.frag`, rebuild them with `tools/build-ui-assets.py`, which needs Pillow and `glslc`. The font is [Recursive](https://www.recursive.design/), under the SIL Open Font License.
 
 ### What works
 
@@ -84,7 +97,7 @@ Developing an NES emulator in Java is a challenging task that requires mastering
 
 - **Language**: Java 25 (LTS)
 - **Tools**: Maven (dependency management), Git (version control)
-- **Libraries**: Specific dependencies can be added for advanced features.
+- **Libraries**: SDL3, through the Foreign Function & Memory API of Java
 
 ---
 
