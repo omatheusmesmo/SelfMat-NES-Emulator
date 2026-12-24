@@ -47,7 +47,6 @@ On tiling window managers (Hyprland, Sway, i3) start it with `_JAVA_AWT_WM_NONRE
 ### Known limitations
 
 - Each CPU instruction performs all its memory accesses on its last cycle, so the dummy accesses of the hardware are not emulated.
-- The MMC3 IRQ counter advances once per rendered scanline instead of following the PPU address lines, so unusual uses of it may misbehave.
 - The unofficial opcodes that halt the processor or behave unpredictably stop the emulation with an error message.
 - NTSC only, one player, and battery saves are not written to disk.
 

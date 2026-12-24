@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.ppu;
 
+import java.util.Arrays;
+
 /**
  * Sprite memory (OAM) and the logic that picks and fetches the up to eight sprites of each scanline.
  * Evaluation and fetches happen at once, at the dot where the hardware starts fetching sprite patterns.
@@ -18,6 +20,7 @@ final class SpriteUnit {
     private static final int SPRITE_COUNT = 64;
     private static final int BYTES_PER_SPRITE = 4;
     private static final int SPRITES_PER_SCANLINE = 8;
+    private static final int EMPTY_SLOT_TILE = 0xFF;
     private static final int TILE = 1;
     private static final int ATTRIBUTES = 2;
     private static final int X = 3;
@@ -27,6 +30,7 @@ final class SpriteUnit {
 
     private final byte[] oam = new byte[OAM_SIZE];
     private final byte[] line = new byte[SCANLINE_WIDTH];
+    private final int[] fetchedAddresses = new int[SPRITES_PER_SCANLINE];
 
     int read(int address) {
         return oam[address] & 0xFF;
@@ -41,7 +45,7 @@ final class SpriteUnit {
      * Empties the line buffer, so no sprite appears on the next scanline.
      */
     void clearLine() {
-        java.util.Arrays.fill(line, (byte) 0);
+        Arrays.fill(line, (byte) 0);
     }
 
     /**
@@ -51,12 +55,13 @@ final class SpriteUnit {
      */
     boolean prepareLineAfter(int scanline, int height, int patternTable, PpuBus bus) {
         clearLine();
+        Arrays.fill(fetchedAddresses, patternAddress(EMPTY_SLOT_TILE, 0, height, patternTable));
         int found = 0;
         int sprite = 0;
         while (sprite < SPRITE_COUNT && found < SPRITES_PER_SCANLINE) {
             int row = scanline - read(sprite * BYTES_PER_SPRITE);
             if (row >= 0 && row < height) {
-                fetch(sprite, row, height, patternTable, bus);
+                fetchedAddresses[found] = fetch(sprite, row, height, patternTable, bus);
                 found++;
             }
             sprite++;
@@ -87,7 +92,15 @@ final class SpriteUnit {
         return false;
     }
 
-    private void fetch(int sprite, int row, int height, int patternTable, PpuBus bus) {
+    /**
+     * @return The pattern address fetched for one of the eight sprite slots of the prepared line. Empty slots
+     * fetch tile $FF.
+     */
+    int fetchedAddress(int slot) {
+        return fetchedAddresses[slot];
+    }
+
+    private int fetch(int sprite, int row, int height, int patternTable, PpuBus bus) {
         int base = sprite * BYTES_PER_SPRITE;
         int attributes = read(base + ATTRIBUTES);
         boolean flipHorizontally = (attributes & 0x40) != 0;
@@ -108,6 +121,7 @@ final class SpriteUnit {
                 line[left + column] = (byte) (flags | color);
             }
         }
+        return address;
     }
 
     private static int patternAddress(int tile, int row, int height, int patternTable) {

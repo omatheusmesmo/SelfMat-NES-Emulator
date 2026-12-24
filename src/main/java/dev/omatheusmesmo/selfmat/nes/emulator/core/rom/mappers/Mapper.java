@@ -172,12 +172,13 @@ public abstract class Mapper {
     }
 
     /**
-     * Signals the end of a PPU scanline. Useful for scanline-counting mappers (e.g., MMC3 IRQ).
-     * @return true if the mapper generated an IRQ, false otherwise.
+     * Shows the mapper an address that the PPU puts on its bus. Mappers such as the MMC3 count changes of a single
+     * address line to follow the picture.
+     * @param address The 14-bit PPU address.
+     * @param dot The number of PPU dots since power-on, to measure how long a line kept its level.
      */
-    public boolean onScanline() {
+    public void onPpuAddress(int address, long dot) {
         // Override in specific mappers if needed
-        return false; // Default: no IRQ
     }
 
     /**

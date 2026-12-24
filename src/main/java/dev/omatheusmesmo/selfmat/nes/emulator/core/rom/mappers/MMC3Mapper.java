@@ -8,10 +8,13 @@ import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.MirroringMode;
  * The MMC3 is one of the most advanced and common mappers, used in iconic games
  * like Super Mario Bros. 3 and Kirby's Adventure. Its key features include:
  * - Highly flexible PRG and CHR bank switching.
- * - A scanline-based IRQ counter for advanced graphical effects (split-screen).
+ * - An IRQ counter that follows the scanlines through the PPU address bus for advanced graphical effects (split-screen).
  * - PRG RAM protection.
  */
 public class MMC3Mapper extends Mapper {
+
+    private static final int PPU_A12 = 0x1000;
+    private static final int A12_FILTER_DOTS = 10;
 
     // --- Bank Switching Registers ---
     private final int[] chrBankRegisters = new int[6];
@@ -32,6 +35,8 @@ public class MMC3Mapper extends Mapper {
     private boolean irqEnabled;
     private boolean irqPending;
     private boolean irqReloadFlag;
+    private boolean a12High;
+    private long a12LowSince;
 
     // --- PRG RAM State ---
     private boolean prgRamEnabled;
@@ -214,24 +219,32 @@ public class MMC3Mapper extends Mapper {
     }
 
     /**
-     * This method is the core of the MMC3's IRQ system.
-     * It should be called by the PPU once per rendered scanline (visible lines and the pre-render line).
-     * The counter reloads from the latch when it is already zero or when a reload was requested.
-     * @return true if an IRQ should be triggered, false otherwise.
+     * Watches address line 12, which selects between the two pattern tables. It rises once per scanline when
+     * background and sprites use different tables. Rises that follow a short low period, like the ones between two
+     * tile fetches, are ignored by the chip.
      */
     @Override
-    public boolean onScanline() {
+    public void onPpuAddress(int address, long dot) {
+        boolean high = (address & PPU_A12) != 0;
+        if (high && !a12High && dot - a12LowSince >= A12_FILTER_DOTS) {
+            clockIrqCounter();
+        } else if (!high && a12High) {
+            a12LowSince = dot;
+        }
+        a12High = high;
+    }
+
+    /**
+     * The counter reloads from the latch when it is already zero or when a reload was requested.
+     */
+    private void clockIrqCounter() {
         if (irqCounter == 0 || irqReloadFlag) {
             irqCounter = irqLatchValue;
             irqReloadFlag = false;
         } else {
             irqCounter--;
         }
-
-        if (irqCounter == 0 && irqEnabled) {
-            irqPending = true;
-        }
-        return irqPending;
+        irqPending |= irqCounter == 0 && irqEnabled;
     }
 
     @Override

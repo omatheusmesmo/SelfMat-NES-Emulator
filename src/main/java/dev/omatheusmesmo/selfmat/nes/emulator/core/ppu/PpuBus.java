@@ -57,10 +57,10 @@ public final class PpuBus {
     }
 
     /**
-     * Signals one rendered scanline to the mapper, which may use it to time an IRQ.
+     * Shows an address to the cartridge, which sees the bus even when no data is transferred.
      */
-    void signalScanline() {
-        cartridge.getMapper().onScanline();
+    void announce(int address, long dot) {
+        cartridge.getMapper().onPpuAddress(address & ADDRESS_MASK, dot);
     }
 
     /**

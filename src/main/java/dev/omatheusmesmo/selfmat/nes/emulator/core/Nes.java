@@ -46,12 +46,13 @@ public final class Nes {
      * dot after it. The relative alignment of CPU and PPU at power-on varies on real hardware.
      */
     public void clock() {
-        ppu.clock();
         long phase = masterClock % PPU_DOTS_PER_CPU_CYCLE;
+        boolean irqAsserted = cartridge.getMapper().irqPending() || bus.apu().irqPending();
+        ppu.clock();
         if (phase == NMI_SAMPLE_DOT) {
             updateNmi();
         } else if (phase == 0) {
-            cpu.setIrqLine(cartridge.getMapper().irqPending() || bus.apu().irqPending());
+            cpu.setIrqLine(irqAsserted);
             bus.apu().clock();
             cpu.clock();
             cpuCycles++;
