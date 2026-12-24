@@ -3,6 +3,7 @@ package dev.omatheusmesmo.selfmat.nes.emulator.core;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.cpu.CPU;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.memory.Bus;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.PpuBus;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.ICartridge;
 
 /**
@@ -14,21 +15,24 @@ public final class Nes {
 
     private static final int PPU_DOTS_PER_CPU_CYCLE = 3;
 
+    private final ICartridge cartridge;
     private final Bus bus;
     private final CPU cpu;
     private final Ppu ppu;
 
     private long masterClock;
     private long cpuCycles;
+    private boolean nmiAsserted;
 
     /**
      * Builds a console with the given cartridge inserted and the CPU already reset through its vector.
      * @param cartridge The game cartridge to run.
      */
     public Nes(ICartridge cartridge) {
-        this.bus = new Bus(cartridge);
+        this.cartridge = cartridge;
+        this.ppu = new Ppu(new PpuBus(cartridge));
+        this.bus = new Bus(cartridge, ppu);
         this.cpu = new CPU(bus);
-        this.ppu = new Ppu();
     }
 
     /**
@@ -37,11 +41,26 @@ public final class Nes {
      */
     public void clock() {
         ppu.clock();
+        updateNmi();
         if (masterClock % PPU_DOTS_PER_CPU_CYCLE == 0) {
+            cpu.setIrqLine(cartridge.getMapper().irqPending());
             cpu.clock();
+            updateNmi();
             cpuCycles++;
         }
         masterClock++;
+    }
+
+    /**
+     * Requests an NMI on the rising edge of the PPU output. The edge comes from the PPU entering vertical
+     * blank or from the game enabling NMIs while already inside it.
+     */
+    private void updateNmi() {
+        boolean asserted = ppu.nmiAsserted();
+        if (asserted && !nmiAsserted) {
+            cpu.requestNmi();
+        }
+        nmiAsserted = asserted;
     }
 
     /**
@@ -62,6 +81,7 @@ public final class Nes {
         ppu.reset();
         masterClock = 0;
         cpuCycles = 0;
+        nmiAsserted = false;
     }
 
     /** @return The number of PPU dots clocked since the last reset. */

@@ -88,11 +88,13 @@ public class CPU {
     /**
      * Simulates one clock cycle of the CPU.
      * Fetches and executes a new instruction if no cycles are remaining from the previous one.
+     * Cycles taken by DMA extend the instruction that started the transfer.
      */
     public void clock() {
         if (cyclesRemaining == INITIAL_VALUE) {
             cyclesRemaining = step();
         }
+        cyclesRemaining += bus.takeStallCycles();
         cyclesRemaining--;
     }
 

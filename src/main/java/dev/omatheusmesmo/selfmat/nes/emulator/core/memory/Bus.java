@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.memory;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.PpuBus;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.ICartridge;
 
 /**
@@ -19,25 +21,56 @@ public class Bus {
 
     private static final int PPU_REGISTERS_START = 0x2000;
     private static final int PPU_REGISTERS_END = 0x3FFF; // 8 PPU registers mirrored every 8 bytes
-    private static final int PPU_REGISTERS_SIZE = 8;
     private static final int PPU_REGISTERS_MIRROR_MASK = 0x0007; // Mask to extract lowest 3 bits, mirroring 8 PPU registers across 0x2000-0x3FFF range
 
     private static final int APU_IO_START_ADDRESS = 0x4000;
     private static final int APU_IO_END_ADDRESS = 0x401F;
     private static final int APU_IO_SIZE = 32;
     private static final int APU_OAM_DMA_ADDRESS = 0x4014;
+    private static final int OAM_DMA_LENGTH = 256;
+    private static final int OAM_DMA_STALL_CYCLES = 513;
+    private static final int PPU_OAM_DATA_REGISTER = 4;
     private static final int APU_CONTROLLER_1_ADDRESS = 0x4016;
     private static final int APU_CONTROLLER_2_ADDRESS = 0x4017;
 
     private static final int CARTRIDGE_END_ADDRESS = 0xFFFF; // End of CPU address space (0xFFFF)
 
     private final byte[] cpuRam = new byte[RAM_SIZE];
-    private final byte[] ppuRegisters = new byte[PPU_REGISTERS_SIZE];
     private final byte[] apuRegisters = new byte[APU_IO_SIZE];
     private final ICartridge cartridge; // Now uses the interface
+    private final Ppu ppu;
 
+    private int stallCycles;
+
+    /**
+     * Creates a bus with its own freshly powered-on PPU, for uses that only need the CPU side of the machine.
+     */
     public Bus(ICartridge cartridge) {
+        this(cartridge, new Ppu(new PpuBus(cartridge)));
+    }
+
+    public Bus(ICartridge cartridge, Ppu ppu) {
         this.cartridge = java.util.Objects.requireNonNull(cartridge, "Cartridge cannot be null");
+        this.ppu = java.util.Objects.requireNonNull(ppu, "PPU cannot be null");
+    }
+
+    /**
+     * Returns and clears the CPU cycles that DMA transfers have taken from the CPU since the last call.
+     */
+    public int takeStallCycles() {
+        int cycles = stallCycles;
+        stallCycles = 0;
+        return cycles;
+    }
+
+    /**
+     * Copies a 256-byte page of CPU memory into the PPU sprite memory, halting the CPU meanwhile.
+     */
+    private void runOamDma(int page) {
+        for (int offset = 0; offset < OAM_DMA_LENGTH; offset++) {
+            ppu.writeRegister(PPU_OAM_DATA_REGISTER, read(page * OAM_DMA_LENGTH + offset));
+        }
+        stallCycles += OAM_DMA_STALL_CYCLES;
     }
 
     /**
@@ -57,7 +90,7 @@ public class Bus {
             case PPU_REGISTERS_START + BLOCK_4KB_SIZE: // 0x3000 - 0x3FFF: PPU mirror
                 // Need to normalize to 0x2000-0x2007 for PPU logic, then apply mirror mask
                 int ppuReadIndex = (address - PPU_REGISTERS_START) & PPU_REGISTERS_MIRROR_MASK;
-                return ppuRegisters[ppuReadIndex];
+                return ppu.readRegister(ppuReadIndex);
             case APU_IO_START_ADDRESS: // 0x4000 - 0x4FFF: APU/IO and Cartridge
                 // Now, check specific sub-ranges within this 4K block
                 if (address <= APU_IO_END_ADDRESS) {
@@ -91,13 +124,13 @@ public class Bus {
             case PPU_REGISTERS_START: // 0x2000 - 0x2FFF: PPU registers and its mirror
             case PPU_REGISTERS_START + BLOCK_4KB_SIZE: // 0x3000 - 0x3FFF: PPU mirror
                 int ppuWriteIndex = (address - PPU_REGISTERS_START) & PPU_REGISTERS_MIRROR_MASK;
-                ppuRegisters[ppuWriteIndex] = data;
+                ppu.writeRegister(ppuWriteIndex, data);
                 break;
             case APU_IO_START_ADDRESS: // 0x4000 - 0x4FFF: APU/IO and Cartridge
                 if (address <= APU_IO_END_ADDRESS) {
                     // APU/IO Registers (0x4000 - 0x401F)
                     if (address == APU_OAM_DMA_ADDRESS) {
-                        System.out.println("OAM DMA triggered with data: " + (data & 0xFF));
+                        runOamDma(data & 0xFF);
                     } else if (address == APU_CONTROLLER_1_ADDRESS) {
                         System.out.println("Controller 1 write with data: " + (data & 0xFF));
                     } else if (address == APU_CONTROLLER_2_ADDRESS) {

@@ -3,6 +3,7 @@ package dev.omatheusmesmo.selfmat.nes.emulator.core.memory;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.ICartridge;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.NESFileHeader;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.Mapper;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.NRomMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,7 @@ class BusTest {
         private int lastCpuReadAddress = 0x0000;
         private byte lastCpuWriteValue = 0x00;
         private int lastCpuWriteAddress = 0x0000;
+        private final Mapper chrRam = new NRomMapper(0, 16 * 1024, 0, false);
 
         @Override
         public byte cpuRead(int address) {
@@ -34,7 +36,7 @@ class BusTest {
         }
 
         @Override
-        public Mapper getMapper() { return null; } // Not needed for Bus tests
+        public Mapper getMapper() { return chrRam; }
 
         @Override
         public void loadMapperData(byte[] prgRomData, byte[] chrRomData) { /* Not needed for Bus tests */ }
@@ -110,24 +112,20 @@ class BusTest {
     // --- PPU Registers Tests ---
 
     @Test
-    @DisplayName("Should write and read byte from PPU registers correctly with mirroring")
-    void shouldWriteAndReadByteFromPpuRegistersCorrectly() {
-        final int ppuRegisterAddress = 0x2000;
-        final byte expectedValue = (byte) 0x12;
-        bus.write(ppuRegisterAddress, expectedValue);
-        assertEquals(expectedValue, bus.read(ppuRegisterAddress));
+    @DisplayName("Should reach the PPU registers through any mirror in $2000-$3FFF")
+    void shouldRoutePpuRegistersWithMirroring() {
+        writeVramAddress(0x2005, 0x2006);
+        bus.write(0x2007, (byte) 0x56);
 
-        // Test PPU mirroring (0x2000-0x3FFF mirrors 0x2000-0x2007)
-        final int mirroredPpuAddress1 = 0x2008; // Should map to 0x2000
-        bus.write(mirroredPpuAddress1, (byte) 0x34);
-        assertEquals((byte) 0x34, bus.read(ppuRegisterAddress)); // Read original 0x2000
-        assertEquals((byte) 0x34, bus.read(mirroredPpuAddress1)); // Read mirrored 0x2008
+        writeVramAddress(0x2005, 0x3FFE);
+        bus.read(0x3FFF);
 
-        final int mirroredPpuAddress2 = 0x3FF7; // Should map to 0x2007
-        final int ppuRegister7Address = 0x2007;
-        bus.write(mirroredPpuAddress2, (byte) 0x56);
-        assertEquals((byte) 0x56, bus.read(ppuRegister7Address));
-        assertEquals((byte) 0x56, bus.read(mirroredPpuAddress2));
+        assertEquals((byte) 0x56, bus.read(0x200F));
+    }
+
+    private void writeVramAddress(int vramAddress, int register) {
+        bus.write(register, (byte) (vramAddress >> 8));
+        bus.write(register, (byte) vramAddress);
     }
 
     // --- APU/IO Registers Tests ---
@@ -148,13 +146,20 @@ class BusTest {
     }
 
     @Test
-    @DisplayName("Should handle write to OAM DMA address without error")
-    void shouldHandleOamDmaWrite() {
-        final int oamDmaAddress = 0x4014;
-        final byte dataPageValue = (byte) 0x02; // Page of CPU RAM to transfer
+    @DisplayName("Should copy a whole CPU page to sprite memory on an OAM DMA and stall the CPU")
+    void shouldRunOamDma() {
+        for (int i = 0; i < 256; i++) {
+            bus.write(0x0200 + i, (byte) (i & 0xE3));
+        }
 
-        // Verify that writing to the OAM DMA register completes without errors.
-        assertDoesNotThrow(() -> bus.write(oamDmaAddress, dataPageValue));
+        bus.write(0x4014, (byte) 0x02);
+
+        assertEquals(513, bus.takeStallCycles());
+        assertEquals(0, bus.takeStallCycles());
+        for (int i = 0; i < 256; i++) {
+            bus.write(0x2003, (byte) i);
+            assertEquals((byte) (i & 0xE3), bus.read(0x2004));
+        }
     }
 
     @Test
