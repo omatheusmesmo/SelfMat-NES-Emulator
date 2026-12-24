@@ -42,7 +42,7 @@ On tiling window managers (Hyprland, Sway, i3) start it with `_JAVA_AWT_WM_NONRE
 - **CPU**: all official 6502 opcodes, NMI, IRQ and DMA stalls.
 - **PPU**: background with per-pixel scrolling, 8x8 and 8x16 sprites, sprite 0 hit and mid-frame effects.
 - **APU**: both pulse channels, triangle, noise and DMC.
-- **Mappers**: 0 (NROM), 1 (MMC1) and 4 (MMC3).
+- **Mappers**: 0 (NROM), 1 (MMC1), 2 (UxROM), 3 (CNROM), 4 (MMC3), 7 (AxROM), 11 (Color Dreams), 34 (BNROM) and 66 (GxROM).
 
 ### Known limitations
 
