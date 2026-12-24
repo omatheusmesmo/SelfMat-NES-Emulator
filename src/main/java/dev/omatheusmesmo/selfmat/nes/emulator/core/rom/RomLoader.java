@@ -41,23 +41,23 @@ public class RomLoader {
             // Read Trainer (if present, 512 bytes)
             byte[] trainerData = null;
             if (NESFileHeader.hasTrainer()) {
-                trainerData = new byte[512];
-                if (fis.read(trainerData) != 512) {
+                trainerData = fis.readNBytes(512);
+                if (trainerData.length != 512) {
                     throw new IOException("Unexpected end of file while reading trainer.");
                 }
             }
 
             // Read PRG ROM (Program ROM)
             int prgRomSize = NESFileHeader.getPrgRomSize() * 1024; // Size in bytes
-            byte[] prgRomData = new byte[prgRomSize];
-            if (fis.read(prgRomData) != prgRomSize) {
+            byte[] prgRomData = fis.readNBytes(prgRomSize);
+            if (prgRomData.length != prgRomSize) {
                 throw new IOException("Unexpected end of file while reading PRG ROM.");
             }
 
             // Read CHR ROM (Character ROM or Pattern Tables)
             int chrRomSize = NESFileHeader.getChrRomSize() * 1024; // Size in bytes
-            byte[] chrRomData = new byte[chrRomSize];
-            if (fis.read(chrRomData) != chrRomSize) {
+            byte[] chrRomData = fis.readNBytes(chrRomSize);
+            if (chrRomData.length != chrRomSize) {
                 throw new IOException("Unexpected end of file while reading CHR ROM.");
             }
 
@@ -68,6 +68,9 @@ public class RomLoader {
 
             // Load ROM data into the mapper
             mapper.loadRomData(prgRomData, chrRomData);
+            if (NESFileHeader.hasFourScreenVram()) {
+                mapper.useFourScreenVram();
+            }
 
             // Return the fully constructed Cartridge
             return new Cartridge(NESFileHeader, prgRomData, chrRomData, trainerData, mapper);

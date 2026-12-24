@@ -3,6 +3,11 @@ package dev.omatheusmesmo.selfmat.nes.emulator.core.rom;
 import java.util.List;
 
 public class NESFileHeader {
+    private static final int PRG_COUNT = 4;
+    private static final int CHR_COUNT = 5;
+    private static final int FLAGS_6 = 6;
+    private static final int FLAGS_7 = 7;
+
     private final List<Byte> header;
 
     public NESFileHeader(List<Byte> header) {
@@ -15,35 +20,44 @@ public class NESFileHeader {
     }
 
     public int getPrgRomSize() {
-        return header.get(4) * 16; // Size in KB
+        return unsigned(PRG_COUNT) * 16; // Size in KB
     }
 
+    /**
+     * @return The CHR ROM size in KB, or 0 when the cartridge has CHR RAM instead.
+     */
     public int getChrRomSize() {
-        return header.get(5) == 0 ? 8 : header.get(5) * 8; // Size in KB
+        return unsigned(CHR_COUNT) * 8;
     }
 
+    /**
+     * @return The iNES mapper number: its low nibble is the high nibble of flags 6, its high nibble the one of flags 7.
+     */
     public int getMapperNumber() {
-        byte flag6 = header.get(6);
-        byte flag7 = header.get(7);
-        return ((flag7 >> 4) & 0x0F) | ((flag6 & 0xF0) << 4);
+        return (unsigned(FLAGS_6) >> 4) | (unsigned(FLAGS_7) & 0xF0);
     }
 
     public boolean isVerticalMirroring() {
-        byte flag6 = header.get(6);
-        return ((flag6 >> 7) & 1) == 0; // 0 = horizontal, 1 = vertical
+        return (unsigned(FLAGS_6) & 0x01) != 0;
     }
 
     public boolean usesBattery() {
-        byte flag6 = header.get(6);
-        return ((flag6 >> 6) & 2) == 1;
+        return (unsigned(FLAGS_6) & 0x02) != 0;
     }
 
     public boolean hasTrainer() {
-        byte flag6 = header.get(6);
-        return ((flag6 >> 5) & 3) == 1;
+        return (unsigned(FLAGS_6) & 0x04) != 0;
+    }
+
+    public boolean hasFourScreenVram() {
+        return (unsigned(FLAGS_6) & 0x08) != 0;
     }
 
     public boolean isInes2() {
-        return header.get(7) == (byte) 0x08;
+        return (unsigned(FLAGS_7) & 0x0C) == 0x08;
+    }
+
+    private int unsigned(int index) {
+        return header.get(index) & 0xFF;
     }
 }
