@@ -17,6 +17,7 @@ final class PulseChannel {
     private final LengthCounter length = new LengthCounter();
     private final Envelope envelope = new Envelope();
     private final int sweepNegateExtra;
+    private final boolean hasSweep;
 
     private int duty;
     private int sequencePosition;
@@ -35,7 +36,19 @@ final class PulseChannel {
      *                         second, because the hardware negates in ones' and two's complement respectively.
      */
     PulseChannel(int sweepNegateExtra) {
+        this(sweepNegateExtra, true);
+    }
+
+    private PulseChannel(int sweepNegateExtra, boolean hasSweep) {
         this.sweepNegateExtra = sweepNegateExtra;
+        this.hasSweep = hasSweep;
+    }
+
+    /**
+     * @return A channel like those of the MMC5, that cannot change its own pitch and accepts any period.
+     */
+    static PulseChannel withoutSweep() {
+        return new PulseChannel(0, false);
     }
 
     LengthCounter length() {
@@ -53,7 +66,7 @@ final class PulseChannel {
                 envelope.write(value);
             }
             case 1 -> {
-                sweepEnabled = (value & 0x80) != 0;
+                sweepEnabled = hasSweep && (value & 0x80) != 0;
                 sweepPeriod = (value >> 4) & 0b111;
                 sweepNegate = (value & 0x08) != 0;
                 sweepShift = value & 0b111;
@@ -112,6 +125,6 @@ final class PulseChannel {
      * An out-of-range target period silences the channel even when the sweep itself is disabled.
      */
     private boolean isMutedBySweep() {
-        return period < MIN_PERIOD || sweepTarget() > MAX_PERIOD;
+        return hasSweep && (period < MIN_PERIOD || sweepTarget() > MAX_PERIOD);
     }
 }

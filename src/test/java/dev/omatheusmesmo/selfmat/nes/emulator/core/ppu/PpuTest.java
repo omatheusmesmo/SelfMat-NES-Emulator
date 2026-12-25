@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.ppu;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.Cartridge;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.NRomMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -12,6 +13,10 @@ class PpuTest {
     private static final int SCANLINES_PER_FRAME = 262;
     private static final int DOTS_PER_FRAME = DOTS_PER_SCANLINE * SCANLINES_PER_FRAME;
 
+    private static Ppu newPpu() {
+        return new Ppu(new PpuBus(new Cartridge(null, null, null, null, new NRomMapper(0, 0x4000, 0, false))));
+    }
+
     private static void clock(Ppu ppu, int times) {
         for (int i = 0; i < times; i++) {
             ppu.clock();
@@ -21,7 +26,7 @@ class PpuTest {
     @Test
     @DisplayName("a new PPU starts at scanline 0, dot 0 of frame 0")
     void startsAtOrigin() {
-        Ppu ppu = new Ppu(new PpuBus(new Cartridge(null, null, null, null, null)));
+        Ppu ppu = newPpu();
 
         assertEquals(0, ppu.scanline());
         assertEquals(0, ppu.dot());
@@ -31,7 +36,7 @@ class PpuTest {
     @Test
     @DisplayName("each clock advances one dot until the scanline is full")
     void dotAdvancesWithinScanline() {
-        Ppu ppu = new Ppu(new PpuBus(new Cartridge(null, null, null, null, null)));
+        Ppu ppu = newPpu();
 
         clock(ppu, DOTS_PER_SCANLINE - 1);
 
@@ -42,7 +47,7 @@ class PpuTest {
     @Test
     @DisplayName("341 dots finish a scanline and wrap the dot counter to 0")
     void scanlineWraps() {
-        Ppu ppu = new Ppu(new PpuBus(new Cartridge(null, null, null, null, null)));
+        Ppu ppu = newPpu();
 
         clock(ppu, DOTS_PER_SCANLINE);
 
@@ -53,7 +58,7 @@ class PpuTest {
     @Test
     @DisplayName("262 scanlines (89,342 dots) finish a frame and wrap the scanline counter to 0")
     void frameWraps() {
-        Ppu ppu = new Ppu(new PpuBus(new Cartridge(null, null, null, null, null)));
+        Ppu ppu = newPpu();
 
         clock(ppu, DOTS_PER_FRAME - 1);
 
@@ -71,7 +76,7 @@ class PpuTest {
     @Test
     @DisplayName("reset returns the PPU to scanline 0, dot 0 of frame 0")
     void resetRestartsTiming() {
-        Ppu ppu = new Ppu(new PpuBus(new Cartridge(null, null, null, null, null)));
+        Ppu ppu = newPpu();
         clock(ppu, DOTS_PER_FRAME + 500);
 
         ppu.reset();

@@ -37,6 +37,7 @@ public class Bus {
 
     private static final int DMC_FETCH_STALL_CYCLES = 4;
     /** Value of the data bus bits that no device drives in this range: the high byte of the address just fetched. */
+    private static final int PPU_MASK_REGISTER = 0x2001;
     private static final byte IO_OPEN_BUS = 0x40;
 
     private static final int CARTRIDGE_END_ADDRESS = 0xFFFF; // End of CPU address space (0xFFFF)
@@ -144,6 +145,9 @@ public class Bus {
             case PPU_REGISTERS_START + BLOCK_4KB_SIZE: // 0x3000 - 0x3FFF: PPU mirror
                 int ppuWriteIndex = (address - PPU_REGISTERS_START) & PPU_REGISTERS_MIRROR_MASK;
                 ppu.writeRegister(ppuWriteIndex, data);
+                if (address <= PPU_MASK_REGISTER) {
+                    cartridge.getMapper().onPpuRegisterWrite(address, data & 0xFF);
+                }
                 break;
             case APU_IO_START_ADDRESS: // 0x4000 - 0x4FFF: APU/IO and Cartridge
                 if (address <= APU_IO_END_ADDRESS) {

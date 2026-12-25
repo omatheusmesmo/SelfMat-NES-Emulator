@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.MirroringMode;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.PpuPhase;
 
 /**
  * Abstract base class for all NES memory mappers.
@@ -161,6 +162,28 @@ public abstract class Mapper {
     }
 
     /**
+     * Reads the nametables. Most cartridges only choose a bank of the console's VRAM, but some have their own memory.
+     * @param address The offset inside the four nametables, from $000 to $FFF.
+     * @param vram The memory of the console.
+     */
+    public byte readNametable(int address, byte[] vram) {
+        return vram[vramIndex(address)];
+    }
+
+    /**
+     * Writes the nametables.
+     * @param address The offset inside the four nametables, from $000 to $FFF.
+     * @param vram The memory of the console.
+     */
+    public void writeNametable(int address, byte data, byte[] vram) {
+        vram[vramIndex(address)] = data;
+    }
+
+    private int vramIndex(int address) {
+        return nametableBank(address >> 10) << 10 | address & 0x3FF;
+    }
+
+    /**
      * Sets the mirroring mode. Called by concrete mapper implementations (e.g., MMC1, MMC3).
      * Ignored on four-screen cartridges, whose extra VRAM is hardwired.
      * @param mode The new mirroring mode to set.
@@ -201,6 +224,22 @@ public abstract class Mapper {
      * @param dot The number of PPU dots since power-on, to measure how long a line kept its level.
      */
     public void onPpuAddress(int address, long dot) {
+        // Override in specific mappers if needed
+    }
+
+    /**
+     * Tells the mapper that the PPU starts to use its bus for something else. Only called while the picture is on,
+     * except for the end of the picture.
+     */
+    public void onPpuPhase(PpuPhase phase) {
+        // Override in specific mappers if needed
+    }
+
+    /**
+     * Shows the mapper a write to one of the first two PPU registers, which some chips copy to know its settings.
+     * @param address Either $2000 or $2001.
+     */
+    public void onPpuRegisterWrite(int address, int value) {
         // Override in specific mappers if needed
     }
 
