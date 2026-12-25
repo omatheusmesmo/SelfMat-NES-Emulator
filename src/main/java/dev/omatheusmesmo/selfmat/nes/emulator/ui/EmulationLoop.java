@@ -18,20 +18,24 @@ final class EmulationLoop {
     private static final long MAX_LAG_NANOS = 5 * FRAME_NANOS;
 
     private final Nes nes;
+    private final Rewind rewind;
     private final Consumer<Nes> onFrame;
     private final Consumer<RuntimeException> onFailure;
     private final Thread thread = new Thread(this::run, "nes-emulation");
 
     private volatile boolean running = true;
     private volatile boolean paused;
+    private volatile Speed speed = Speed.NORMAL;
     private final ReentrantLock console = new ReentrantLock(true);
 
     /**
+     * @param rewind Remembers the past, for {@link Speed#REWIND}.
      * @param onFrame Receives the console after each frame, on the emulation thread, to take its picture and sound.
      * @param onFailure Receives the error that stopped the emulation, on the emulation thread.
      */
-    EmulationLoop(Nes nes, Consumer<Nes> onFrame, Consumer<RuntimeException> onFailure) {
+    EmulationLoop(Nes nes, Rewind rewind, Consumer<Nes> onFrame, Consumer<RuntimeException> onFailure) {
         this.nes = nes;
+        this.rewind = rewind;
         this.onFrame = onFrame;
         this.onFailure = onFailure;
         thread.setDaemon(true);
@@ -39,6 +43,14 @@ final class EmulationLoop {
 
     void start() {
         thread.start();
+    }
+
+    Speed speed() {
+        return speed;
+    }
+
+    void setSpeed(Speed speed) {
+        this.speed = speed;
     }
 
     void setPaused(boolean paused) {
@@ -76,24 +88,31 @@ final class EmulationLoop {
                 if (!paused) {
                     withConsole(this::runFrame);
                 }
-                deadline = waitForNextFrame(deadline);
+                deadline = waitUntil(deadline + (speed == Speed.FAST ? FRAME_NANOS / Speed.FAST_FACTOR : FRAME_NANOS));
             }
         } catch (RuntimeException e) {
             onFailure.accept(e);
         }
     }
 
+    /** Going back also runs a frame, which draws the picture of the restored state. */
     private Void runFrame(Nes nes) {
+        boolean backwards = speed == Speed.REWIND;
+        if (backwards && !rewind.stepBack(nes)) {
+            return null;
+        }
         nes.runFrame();
+        if (!backwards) {
+            rewind.record(nes);
+        }
         onFrame.accept(nes);
         return null;
     }
 
     /**
-     * Sleeps until the next frame is due. After a long stall it starts over instead of rushing to catch up.
+     * Sleeps until the given time. After a long stall it starts over instead of rushing to catch up.
      */
-    private static long waitForNextFrame(long previousDeadline) {
-        long deadline = previousDeadline + FRAME_NANOS;
+    private static long waitUntil(long deadline) {
         long now = System.nanoTime();
         if (now - deadline > MAX_LAG_NANOS) {
             return now;

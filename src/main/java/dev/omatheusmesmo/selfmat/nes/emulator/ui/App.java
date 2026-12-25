@@ -42,6 +42,7 @@ public final class App {
     private final Deque<Menu> menus = new ArrayDeque<>();
     private Capture capture;
     private int slot = StateSlots.LAST_SESSION + 1;
+    private Speed speed = Speed.NORMAL;
     private String notice = "";
     private double noticeSeconds;
     private GameSession session;
@@ -157,6 +158,8 @@ public final class App {
         }
         if (mode == Mode.PLAYING) {
             session.hold(inputs.buttons(0), inputs.buttons(1));
+            speed = Controls.speed(inputs);
+            session.setSpeed(speed);
         }
     }
 
@@ -189,6 +192,11 @@ public final class App {
 
     boolean isNoticeVisible() {
         return noticeSeconds > 0;
+    }
+
+    /** @return How time goes by in the game on screen. */
+    Speed speed() {
+        return mode == Mode.PLAYING ? speed : Speed.NORMAL;
     }
 
     boolean crt() {

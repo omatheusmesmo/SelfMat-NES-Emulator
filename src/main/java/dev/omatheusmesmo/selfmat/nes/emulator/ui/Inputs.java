@@ -83,6 +83,20 @@ final class Inputs {
         return withoutOpposites(withoutOpposites(buttons, VERTICAL), HORIZONTAL);
     }
 
+    /** @return Whether anybody holds the key or the gamepad button, unless it plays a console button. */
+    boolean isHeld(int scancode, int padCode) {
+        if (heldKeys.contains(scancode) && !bindings.usesKey(scancode)) {
+            return true;
+        }
+        for (int player = 0; player < padOfPlayer.length; player++) {
+            Integer pad = padOfPlayer[player];
+            if (pad != null && heldOnPads.get(pad).contains(padCode) && bindings.pad(player, padCode).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void fillPlayers() {
         for (int player = 0; player < padOfPlayer.length; player++) {
             if (padOfPlayer[player] == null) {
