@@ -63,10 +63,15 @@ public final class Window implements AutoCloseable {
     private boolean crosshairShown;
 
     public Window(String title) {
-        Sdl.init(Sdl.INIT_VIDEO | Sdl.INIT_GAMEPAD);
+        Sdl.init(Sdl.INIT_VIDEO);
         handle = Sdl.createWindow(arena.allocateFrom(title), WINDOW_WIDTH, WINDOW_HEIGHT,
                 Sdl.WINDOW_RESIZABLE | Sdl.WINDOW_HIGH_PIXEL_DENSITY);
         canvas = new Canvas(handle);
+    }
+
+    /** Looks for gamepads, which takes longer than opening the window. Those that are there arrive as events. */
+    public void listenToGamepads() {
+        Sdl.init(Sdl.INIT_GAMEPAD);
     }
 
     public Canvas canvas() {
