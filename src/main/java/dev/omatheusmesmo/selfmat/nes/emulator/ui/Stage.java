@@ -23,7 +23,9 @@ final class Stage {
     private static final float FOOTER_HEIGHT = 76;
     private static final float DETAILS_HEIGHT = 132;
     private static final float FRAME = 14;
-    private static final float GAME_MARGIN = 28;
+    private static final float SCREEN_RADIUS = 14;
+    /** Televisions hid about this many rows at the top and as many at the bottom. */
+    private static final int HIDDEN_ROWS = 8;
     private static final float MENU_WIDTH = 460;
     private static final float RAIL_WIDTH = 5;
     private static final float MENU_SURROUNDINGS = 200;
@@ -59,6 +61,9 @@ final class Stage {
     private float pictureShare;
 
     private float pictureRatio;
+    private AspectRatio aspectRatio = AspectRatio.TELEVISION;
+    private boolean hidesEdges;
+    private float gameMargin;
     private boolean wholePixels;
     private float listWidth;
     private float listBottom;
@@ -71,7 +76,11 @@ final class Stage {
     void draw(App app, double seconds) {
         time += seconds;
         canvas.begin(Theme.GROUND);
-        pictureRatio = app.settings().aspectRatio().value();
+        aspectRatio = app.settings().aspectRatio();
+        pictureRatio = aspectRatio.value();
+        hidesEdges = app.settings().hidesEdges();
+        boolean reachesBorder = hidesEdges || aspectRatio == AspectRatio.WINDOW;
+        gameMargin = reachesBorder ? 0 : app.settings().margin().size();
         wholePixels = app.settings().wholePixels();
         layout(app.menu());
         updatePicture(app, seconds);
@@ -330,10 +339,11 @@ final class Stage {
         float share = gameShare;
         canvas.bordered(box.x - FRAME, box.y - FRAME, box.w + 2 * FRAME, box.h + 2 * FRAME, 26, 1.5f,
                 Theme.LINE, Theme.PANEL, 1 - share);
-        canvas.rounded(box.x, box.y, box.w, box.h, 14, 0x08060C, 1);
+        float radius = mix(SCREEN_RADIUS, gameMargin > 0 ? SCREEN_RADIUS : 0, share);
+        canvas.rounded(box.x, box.y, box.w, box.h, radius, 0x08060C, 1);
         if (app.session() != null) {
             float dimming = 1 - 0.5f * pauseShare;
-            canvas.picture(box.x, box.y, box.w, box.h, 14, app.settings().filter(), pictureShare * dimming);
+            canvas.picture(box.x, box.y, box.w, box.h, radius, app.settings().filter(), pictureShare * dimming);
         }
         if (app.library().entries().isEmpty()) {
             float pixel = box.h / 24;
@@ -407,7 +417,7 @@ final class Stage {
         float height = width / pictureRatio;
         float y = (canvas.height() - height) / 2;
         canvas.bordered(left - FRAME, y - FRAME, width + 2 * FRAME, height + 2 * FRAME, 26, 1.5f, Theme.LINE, Theme.PANEL, alpha);
-        canvas.picture(left, y, width, height, 14, app.settings().filter(), alpha);
+        canvas.picture(left, y, width, height, SCREEN_RADIUS, app.settings().filter(), alpha);
     }
 
     private void drawOption(Menu.Option option, float x, float y, float chosen, float alpha) {
@@ -440,12 +450,18 @@ final class Stage {
         return new Box(left + (available - width) / 2, top, width, width / pictureRatio);
     }
 
+    /** The largest picture that fits. The hidden rows end up outside the window. */
     private Box gameBox() {
-        float height = Math.min(canvas.height() - 2 * GAME_MARGIN, (canvas.width() - 2 * GAME_MARGIN) / pictureRatio);
+        float room = canvas.height() - 2 * gameMargin;
+        if (hidesEdges) {
+            room *= (float) Ppu.SCREEN_HEIGHT / (Ppu.SCREEN_HEIGHT - 2 * HIDDEN_ROWS);
+        }
+        float ratio = aspectRatio.fit(canvas.width(), room);
+        float height = Math.min(room, (canvas.width() - 2 * gameMargin) / ratio);
         if (wholePixels) {
             height = canvas.wholeMultiple(height, Ppu.SCREEN_HEIGHT);
         }
-        float width = height * pictureRatio;
+        float width = height * ratio;
         return new Box((canvas.width() - width) / 2, (canvas.height() - height) / 2, width, height);
     }
 

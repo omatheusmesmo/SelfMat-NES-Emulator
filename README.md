@@ -74,7 +74,7 @@ Every button can be changed for each player, and turbo given to the keyboard, un
 
 ### Pictures, sound, saves and cheats
 
-**Video filters** decide how the picture is drawn: a television, one with an old composite cable, an arcade monitor, scanlines, a handheld LCD, smooth shapes (upscaling that redraws the edges, in the style of xBR) or sharp pixels. The *Screen* menu also changes the shape of the picture and can give every row of the picture the same height, so that no row looks thicker than another.
+**Video filters** decide how the picture is drawn: a television, one with an old composite cable, an arcade monitor, scanlines, a handheld LCD, smooth shapes (upscaling that redraws the edges, in the style of xBR) or sharp pixels. The *Screen* menu also changes the shape of the picture, which can stretch to the whole window, sets the margin around it, hides the edges that televisions never showed, and can give every row of the picture the same height, so that no row looks thicker than another.
 
 ![The same picture with six of the filters](docs/filters.png)
 
