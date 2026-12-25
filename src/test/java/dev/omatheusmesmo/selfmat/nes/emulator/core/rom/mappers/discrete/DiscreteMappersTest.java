@@ -11,7 +11,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Loads each board through its iNES number, so the factories and the header decoding are covered as well.
@@ -85,14 +84,13 @@ class DiscreteMappersTest {
     }
 
     @Test
-    @DisplayName("BNROM switches 32 KB, and the NINA-001 board that shares its number is rejected")
+    @DisplayName("BNROM switches 32 KB")
     void bnRom() throws IOException {
         Mapper mapper = load(34, 0);
 
         mapper.cpuWrite(0x8000, (byte) 3);
 
         assertPrg(mapper, 12, 14);
-        assertThrows(UnsupportedOperationException.class, () -> load(34, 2));
     }
 
     @Test

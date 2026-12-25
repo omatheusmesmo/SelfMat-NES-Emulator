@@ -32,15 +32,14 @@ class SaveStateTest {
     private static final String OWN_PACKAGE = "dev.omatheusmesmo.selfmat";
     private static final int CHR_RAM = 0;
     private static final int CHR_ROM = 4;
-    /** This board only exists with CHR RAM. */
-    private static final int BNROM = 34;
 
     /** Outputs that the next frame replaces, inputs from outside, contents of the ROM, and tables that consoles share. */
     private static final Set<String> NOT_STATE = Set.of(
             "Ppu.frameBuffer", "SampleBuffer.samples", "SampleBuffer.count",
             "SampleBuffer.differences", "SampleBuffer.differenceSum", "SampleBuffer.differenceInput",
             "SampleBuffer.differenceOutput", "Apu.mutedChannels", "Controller.pressed",
-            "Controller.turbo", "Controller.turboDown", "Mapper.prgRomData", "Mapper.submapper", "Zapper.aim",
+            "Controller.turbo", "Controller.turboDown", "Mapper.prgRomData", "Mapper.submapper", "Unrom512Mapper.choosesNametable",
+            "Zapper.aim",
             "NoiseChannel.periods", "DmcChannel.periods");
 
     @TempDir
@@ -52,9 +51,7 @@ class SaveStateTest {
         for (int mapper = 0; mapper < 256; mapper++) {
             if (MapperManager.isSupported(mapper)) {
                 checkEveryField(mapper, CHR_RAM);
-                if (mapper != BNROM) {
-                    checkEveryField(mapper, CHR_ROM);
-                }
+                checkEveryField(mapper, CHR_ROM);
             }
         }
     }

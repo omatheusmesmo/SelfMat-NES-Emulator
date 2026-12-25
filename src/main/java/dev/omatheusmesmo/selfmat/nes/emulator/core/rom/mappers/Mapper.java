@@ -217,7 +217,7 @@ public abstract class Mapper {
     /**
      * Declares that the cartridge carries its own VRAM for four independent nametables.
      */
-    public final void useFourScreenVram() {
+    public void useFourScreenVram() {
         this.mirroringMode = MirroringMode.FOUR_SCREEN;
     }
 
