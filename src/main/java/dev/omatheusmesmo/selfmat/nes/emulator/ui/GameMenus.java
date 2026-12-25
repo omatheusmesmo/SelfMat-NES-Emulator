@@ -36,18 +36,31 @@ final class GameMenus {
                 .add("Cheats", this::cheatsState, () -> app.openMenu(cheats()))
                 .add("Controls", () -> app.openMenu(controls()))
                 .add("Volume", () -> settings.muted() ? "Muted" : settings.volume() + "%", app::toggleMute, app::changeVolume)
-                .add("CRT screen", this::crtState, () -> settings.setCrt(!settings.crt()))
-                .add("Fullscreen", window::toggleFullscreen)
+                .add("Screen", this::filterName, () -> app.openMenu(screen()))
                 .add("Console", () -> app.session().region().name(), app::changeRegion)
                 .add("Restart game", app::restart)
                 .add("Back to library", app::leaveGame);
     }
 
-    private String crtState() {
-        if (!window.canvas().supportsCrt()) {
-            return "Unavailable";
+    private String filterName() {
+        return window.canvas().supportsFilters() ? settings.filter().label() : "";
+    }
+
+    private Menu screen() {
+        Menu menu = new Menu("SCREEN");
+        if (window.canvas().supportsFilters()) {
+            addChoice(menu, "Filter", this::filterName, steps -> settings.setFilter(settings.filter().move(steps)));
         }
-        return settings.crt() ? "On" : "Off";
+        addChoice(menu, "Shape", () -> settings.aspectRatio().label(),
+                steps -> settings.setAspectRatio(settings.aspectRatio().move(steps)));
+        addChoice(menu, "Whole pixels only", () -> settings.wholePixels() ? "On" : "Off",
+                steps -> settings.setWholePixels(!settings.wholePixels()));
+        return menu.add("Fullscreen", window::toggleFullscreen).add("Back", app::closeMenu);
+    }
+
+    /** Adds an option that goes through some values in both directions, and forward when it is confirmed. */
+    private static void addChoice(Menu menu, String label, Supplier<String> state, IntConsumer move) {
+        menu.add(label, state, () -> move.accept(1), move);
     }
 
     private Menu saveStates() {

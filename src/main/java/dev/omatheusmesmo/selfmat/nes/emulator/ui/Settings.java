@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
+import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.VideoFilter;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -21,7 +22,9 @@ final class Settings {
     private static final String VOLUME = "sound.volume";
     private static final String MUTED = "sound.muted";
     private static final int MAX_VOLUME = 100;
-    private static final String CRT = "screen.crt";
+    private static final String FILTER = "screen.filter";
+    private static final String ASPECT_RATIO = "screen.aspect";
+    private static final String WHOLE_PIXELS = "screen.wholepixels";
 
     private final Path file;
     private final Properties values = new Properties();
@@ -52,12 +55,38 @@ final class Settings {
         set(FOLDER, folder.toString());
     }
 
-    boolean crt() {
-        return Boolean.parseBoolean(values.getProperty(CRT, "true"));
+    VideoFilter filter() {
+        return choice(FILTER, VideoFilter.CRT);
     }
 
-    void setCrt(boolean enabled) {
-        set(CRT, Boolean.toString(enabled));
+    void setFilter(VideoFilter filter) {
+        set(FILTER, filter.name());
+    }
+
+    AspectRatio aspectRatio() {
+        return choice(ASPECT_RATIO, AspectRatio.TELEVISION);
+    }
+
+    void setAspectRatio(AspectRatio ratio) {
+        set(ASPECT_RATIO, ratio.name());
+    }
+
+    /** @return Whether each row of the picture must take the same whole number of rows of the screen. */
+    boolean wholePixels() {
+        return Boolean.parseBoolean(values.getProperty(WHOLE_PIXELS, "false"));
+    }
+
+    void setWholePixels(boolean enabled) {
+        set(WHOLE_PIXELS, Boolean.toString(enabled));
+    }
+
+    private <E extends Enum<E>> E choice(String key, E standard) {
+        return find(key, standard.getDeclaringClass()).orElse(standard);
+    }
+
+    private <E extends Enum<E>> Optional<E> find(String key, Class<E> type) {
+        String name = values.getProperty(key);
+        return Arrays.stream(type.getEnumConstants()).filter(value -> value.name().equals(name)).findFirst();
     }
 
     /** @return The volume of the sound, from 0 to 100. */
@@ -75,8 +104,7 @@ final class Settings {
 
     /** @return The version of the console that the user chose for a game, if they did. */
     Optional<Region> region(Path rom) {
-        String name = values.getProperty(REGION + rom.getFileName());
-        return Arrays.stream(Region.values()).filter(region -> region.name().equals(name)).findFirst();
+        return find(REGION + rom.getFileName(), Region.class);
     }
 
     void setRegion(Path rom, Region region) {

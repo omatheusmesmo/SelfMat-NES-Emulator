@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bakes the interface font and shapes into one alpha texture, and compiles the CRT shader.
+"""Bakes the interface font and shapes into one alpha texture, and compiles the video filters.
 
 Usage: tools/build-ui-assets.py <Recursive variable font file>
 Needs Pillow and glslc. The results are committed, so this only runs when the look changes.
@@ -90,7 +90,8 @@ def main():
     data += b"".join(struct.pack(">ii", *shape) for shape in shapes)
     data += struct.pack(">i", len(STYLES)) + bytes(fonts) + image.tobytes()
     (OUTPUT / "atlas.gz").write_bytes(gzip.compress(data, 9, mtime=0))
-    subprocess.run(["glslc", "-O", "-o", OUTPUT / "crt.spv", ROOT / "tools/crt.frag"], check=True)
+    for shader in sorted((ROOT / "tools/shaders").glob("*.frag")):
+        subprocess.run(["glslc", "-O", "-o", OUTPUT / "shaders" / f"{shader.stem}.spv", shader], check=True)
     print(f"atlas {image.size}, {(OUTPUT / 'atlas.gz').stat().st_size} bytes")
     if len(sys.argv) > 2:
         image.save(sys.argv[2])

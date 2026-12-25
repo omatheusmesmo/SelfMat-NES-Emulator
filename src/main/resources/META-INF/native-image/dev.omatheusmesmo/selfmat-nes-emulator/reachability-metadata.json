@@ -4,7 +4,7 @@
   ],
   "resources": [
     {"glob": "ui/atlas.gz"},
-    {"glob": "ui/crt.spv"}
+    {"glob": "ui/shaders/*.spv"}
   ],
   "foreign": {
     "downcalls": [

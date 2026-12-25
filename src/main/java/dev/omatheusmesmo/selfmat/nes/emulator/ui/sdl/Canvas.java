@@ -7,6 +7,9 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.Optional;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
@@ -35,13 +38,15 @@ public final class Canvas {
     private static final int SHADER_DESCRIPTION_BYTES = 56;
     private static final int RENDER_STATE_DESCRIPTION_BYTES = 64;
     private static final int FRAGMENT_STAGE = 1;
+    /** The color wave of the video signal starts at the same point in every second picture. */
+    private static final int PICTURES_PER_COLOR_WAVE = 2;
     private static final String ELLIPSIS = "...";
 
     private final Arena arena = Arena.ofAuto();
     private final MemorySegment renderer;
     private final MemorySegment device;
-    private final MemorySegment crtShader;
-    private final MemorySegment crtParameters = arena.allocate(4 * Float.BYTES, 16);
+    private final Map<VideoFilter, MemorySegment> shaders = new EnumMap<>(VideoFilter.class);
+    private final MemorySegment shaderParameters = arena.allocate(4 * Float.BYTES, 16);
     private final Atlas atlas = Atlas.load();
     private final MemorySegment atlasTexture;
     private final MemorySegment picture;
@@ -53,6 +58,7 @@ public final class Canvas {
     private final MemorySegment outputWidth = arena.allocate(JAVA_INT);
     private final MemorySegment outputHeight = arena.allocate(JAVA_INT);
 
+    private long pictureCount;
     private int quads;
     private float scale = 1;
     private float width = MIN_WIDTH;
@@ -62,7 +68,11 @@ public final class Canvas {
         device = Sdl.supportsShaders() ? Sdl.createGpuDevice(Sdl.GPU_SHADERFORMAT_SPIRV) : MemorySegment.NULL;
         MemorySegment gpuRenderer = Sdl.isNull(device) ? MemorySegment.NULL : Sdl.createGpuRenderer(device, window);
         renderer = Sdl.isNull(gpuRenderer) ? Sdl.createRenderer(window) : gpuRenderer;
-        crtShader = Sdl.isNull(gpuRenderer) ? MemorySegment.NULL : createCrtShader();
+        if (!Sdl.isNull(gpuRenderer)) {
+            for (VideoFilter filter : VideoFilter.values()) {
+                createShader(filter).ifPresent(shader -> shaders.put(filter, shader));
+            }
+        }
         Sdl.setRenderVSync(renderer, 1);
         Sdl.setRenderDrawBlendMode(renderer, Sdl.BLENDMODE_BLEND);
         atlasTexture = createAtlasTexture();
@@ -71,9 +81,9 @@ public final class Canvas {
         Sdl.setTextureBlendMode(picture, Sdl.BLENDMODE_BLEND);
     }
 
-    /** @return Whether the CRT effect is available on this machine. */
-    public boolean supportsCrt() {
-        return !Sdl.isNull(crtShader);
+    /** @return Whether this machine can draw the picture in different ways. */
+    public boolean supportsFilters() {
+        return !shaders.isEmpty();
     }
 
     public float width() {
@@ -82,6 +92,12 @@ public final class Canvas {
 
     public float height() {
         return height;
+    }
+
+    /** @return The largest length up to the given one that takes a multiple of so many pixels of the screen. */
+    public float wholeMultiple(float length, int pixels) {
+        int times = Math.max(1, (int) (length * scale / pixels));
+        return times * pixels / scale;
     }
 
     /** @return Logical units per window unit, to convert mouse positions. */
@@ -196,27 +212,29 @@ public final class Canvas {
 
     /** Replaces the console picture. */
     public void updatePicture(int[] pixels) {
+        pictureCount++;
         MemorySegment.copy(pixels, 0, picturePixels, JAVA_INT, 0, pixels.length);
         Sdl.updateTexture(picture, picturePixels, Ppu.SCREEN_WIDTH * Integer.BYTES);
     }
 
     /**
      * Draws the console picture.
-     * @param crt How strong the CRT effect is, from 0 to 1. Ignored when it is not supported.
+     * @param filter How to draw it. The plain picture appears when the filter is not supported.
      */
-    public void picture(float x, float y, float w, float h, float radius, float crt, float alpha) {
+    public void picture(float x, float y, float w, float h, float radius, VideoFilter filter, float alpha) {
         flush();
-        if (supportsCrt()) {
-            crtParameters.setAtIndex(JAVA_FLOAT, 0, w * scale);
-            crtParameters.setAtIndex(JAVA_FLOAT, 1, h * scale);
-            crtParameters.setAtIndex(JAVA_FLOAT, 2, radius * scale);
-            crtParameters.setAtIndex(JAVA_FLOAT, 3, crt);
-            Sdl.setGpuRenderStateFragmentUniforms(crtShader, crtParameters);
-            Sdl.setGpuRenderState(renderer, crtShader);
+        MemorySegment shader = shaders.get(filter);
+        if (shader != null) {
+            shaderParameters.setAtIndex(JAVA_FLOAT, 0, w * scale);
+            shaderParameters.setAtIndex(JAVA_FLOAT, 1, h * scale);
+            shaderParameters.setAtIndex(JAVA_FLOAT, 2, radius * scale);
+            shaderParameters.setAtIndex(JAVA_FLOAT, 3, pictureCount % PICTURES_PER_COLOR_WAVE);
+            Sdl.setGpuRenderStateFragmentUniforms(shader, shaderParameters);
+            Sdl.setGpuRenderState(renderer, shader);
         }
         quad(x, y, w, h, 0, 0, atlas.width, atlas.height, 0xFFFFFF, alpha, 0xFFFFFF, alpha);
         flush(picture);
-        if (supportsCrt()) {
+        if (shader != null) {
             Sdl.setGpuRenderState(renderer, MemorySegment.NULL);
         }
     }
@@ -284,10 +302,10 @@ public final class Canvas {
     }
 
     /**
-     * @return The render state that draws with the CRT shader, or NULL when the driver rejects it.
+     * @return The render state that draws with the shader of a filter, unless the driver rejects it.
      */
-    private MemorySegment createCrtShader() {
-        byte[] code = readShader();
+    private Optional<MemorySegment> createShader(VideoFilter filter) {
+        byte[] code = readShader(filter);
         MemorySegment description = arena.allocate(SHADER_DESCRIPTION_BYTES, Long.BYTES);
         description.set(JAVA_LONG, 0, code.length);
         description.set(ADDRESS, 8, arena.allocateFrom(JAVA_BYTE, code));
@@ -298,15 +316,15 @@ public final class Canvas {
         description.set(JAVA_INT, 44, 1);
         MemorySegment shader = Sdl.createGpuShader(device, description);
         if (Sdl.isNull(shader)) {
-            return MemorySegment.NULL;
+            return Optional.empty();
         }
         MemorySegment stateDescription = arena.allocate(RENDER_STATE_DESCRIPTION_BYTES, Long.BYTES);
         stateDescription.set(ADDRESS, 0, shader);
-        return Sdl.createGpuRenderState(renderer, stateDescription);
+        return Optional.of(Sdl.createGpuRenderState(renderer, stateDescription)).filter(state -> !Sdl.isNull(state));
     }
 
-    private static byte[] readShader() {
-        try (InputStream input = Canvas.class.getResourceAsStream("/ui/crt.spv")) {
+    private static byte[] readShader(VideoFilter filter) {
+        try (InputStream input = Canvas.class.getResourceAsStream(filter.resource())) {
             return input.readAllBytes();
         } catch (IOException e) {
             throw new UncheckedIOException(e);

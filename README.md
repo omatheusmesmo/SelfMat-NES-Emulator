@@ -47,6 +47,10 @@ Games with a battery keep their progress in a `.sav` file next to the ROM. It ho
 
 The first gamepad to connect belongs to player 1 and the next one to player 2, and both can come and go while a game runs. If one is unplugged the game pauses. Controllers that SDL does not recognize get a generic layout.
 
+**Video filters** decide how the picture is drawn: a television, one with an old composite cable, an arcade monitor, scanlines, a handheld LCD, smooth shapes (upscaling that redraws the edges, in the style of xBR) or sharp pixels. The *Screen* menu also changes the shape of the picture and can give every row of the picture the same height, so that no row looks thicker than another.
+
+![The same picture with six of the filters](docs/filters.png)
+
 **Save states** keep a moment of any game. The pause menu shows a picture of each of the five slots, and F5 and F8 save and load the last one used. A game that is closed can be continued from *Last session*. The files are next to the ROM.
 
 **Cheats** are in the pause menu too. They take Game Genie codes (`SXIOPO`) and raw ones, which are an address and a value (`0075:09`), with the expected value in the middle if there is one (`94A7?03:02`). A name may follow the code, and the list is kept in a `.cheats` text file next to the ROM.
@@ -56,7 +60,7 @@ Every button can be changed for each player, and turbo given to the keyboard, un
 | Keyboard | Anywhere |
 |---|---|
 | F5 / F8 | Save / load state |
-| C | CRT effect on or off |
+| C | Next video filter |
 | M | Mute |
 | F12 | Screenshot, saved in the pictures folder |
 | F11 | Fullscreen |
@@ -84,9 +88,9 @@ Every C function called through the Foreign Function & Memory API has its signat
 
 ### Interface
 
-There is no UI toolkit and no JNI: the interface is drawn by Java, which calls SDL3 through the Foreign Function & Memory API. The CRT effect is a shader that runs on the GPU, and the emulator works without it where SDL has no GPU renderer.
+There is no UI toolkit and no JNI: the interface is drawn by Java, which calls SDL3 through the Foreign Function & Memory API. The video filters are shaders that run on the GPU, and the emulator shows a plain picture where SDL has no GPU renderer.
 
-The font atlas and the compiled shader are committed under `src/main/resources/ui`. After changing the font or `tools/crt.frag`, rebuild them with `tools/build-ui-assets.py`, which needs Pillow and `glslc`. The font is [Recursive](https://www.recursive.design/), under the SIL Open Font License.
+The font atlas and the compiled shaders are committed under `src/main/resources/ui`. After changing the font or `tools/shaders`, rebuild them with `tools/build-ui-assets.py`, which needs Pillow and `glslc`. The font is [Recursive](https://www.recursive.design/), under the SIL Open Font License.
 
 ### What works
 
