@@ -179,7 +179,7 @@ public abstract class Mapper {
     }
 
     /**
-     * Signals a CPU clock cycle. Useful for cycle-counting mappers.
+     * Advances the cartridge by one CPU cycle, for chips that count time or make sound.
      * Default implementation does nothing.
      */
     public void clock() {
