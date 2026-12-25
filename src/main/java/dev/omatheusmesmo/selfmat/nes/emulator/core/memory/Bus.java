@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.memory;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Controller;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.PpuBus;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.ICartridge;
@@ -33,25 +34,32 @@ public class Bus {
     private static final int APU_CONTROLLER_1_ADDRESS = 0x4016;
     private static final int APU_CONTROLLER_2_ADDRESS = 0x4017;
 
+    /** Upper bits seen when reading a controller. The port does not drive them, so they keep the address high byte. */
+    private static final int CONTROLLER_OPEN_BUS = 0x40;
+
     private static final int CARTRIDGE_END_ADDRESS = 0xFFFF; // End of CPU address space (0xFFFF)
 
     private final byte[] cpuRam = new byte[RAM_SIZE];
     private final byte[] apuRegisters = new byte[APU_IO_SIZE];
     private final ICartridge cartridge; // Now uses the interface
     private final Ppu ppu;
+    private final Controller controller1;
+    private final Controller controller2;
 
     private int stallCycles;
 
     /**
-     * Creates a bus with its own freshly powered-on PPU, for uses that only need the CPU side of the machine.
+     * Creates a bus with its own freshly powered-on devices, for uses that only need the CPU side of the machine.
      */
     public Bus(ICartridge cartridge) {
-        this(cartridge, new Ppu(new PpuBus(cartridge)));
+        this(cartridge, new Ppu(new PpuBus(cartridge)), new Controller(), new Controller());
     }
 
-    public Bus(ICartridge cartridge, Ppu ppu) {
+    public Bus(ICartridge cartridge, Ppu ppu, Controller controller1, Controller controller2) {
         this.cartridge = java.util.Objects.requireNonNull(cartridge, "Cartridge cannot be null");
         this.ppu = java.util.Objects.requireNonNull(ppu, "PPU cannot be null");
+        this.controller1 = java.util.Objects.requireNonNull(controller1, "Controller 1 cannot be null");
+        this.controller2 = java.util.Objects.requireNonNull(controller2, "Controller 2 cannot be null");
     }
 
     /**
@@ -96,9 +104,9 @@ public class Bus {
                 if (address <= APU_IO_END_ADDRESS) {
                     // APU/IO Registers (0x4000 - 0x401F)
                     if (address == APU_CONTROLLER_1_ADDRESS) {
-                        return apuRegisters[APU_CONTROLLER_1_ADDRESS - APU_IO_START_ADDRESS]; // Stub value
+                        return (byte) (CONTROLLER_OPEN_BUS | controller1.read());
                     } else if (address == APU_CONTROLLER_2_ADDRESS) {
-                        return apuRegisters[APU_CONTROLLER_2_ADDRESS - APU_IO_START_ADDRESS]; // Stub value
+                        return (byte) (CONTROLLER_OPEN_BUS | controller2.read());
                     } else {
                         return apuRegisters[address - APU_IO_START_ADDRESS];
                     }
@@ -132,9 +140,8 @@ public class Bus {
                     if (address == APU_OAM_DMA_ADDRESS) {
                         runOamDma(data & 0xFF);
                     } else if (address == APU_CONTROLLER_1_ADDRESS) {
-                        System.out.println("Controller 1 write with data: " + (data & 0xFF));
-                    } else if (address == APU_CONTROLLER_2_ADDRESS) {
-                        System.out.println("Controller 2 write with data: " + (data & 0xFF));
+                        controller1.setStrobe((data & 1) != 0);
+                        controller2.setStrobe((data & 1) != 0);
                     } else {
                         apuRegisters[address - APU_IO_START_ADDRESS] = data;
                     }
