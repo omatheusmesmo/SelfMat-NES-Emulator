@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.apu;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,10 +29,7 @@ class ApuTest {
     @BeforeEach
     void powerOn() {
         dmcFetches = 0;
-        apu = new Apu(address -> {
-            dmcFetches++;
-            return 0xFF;
-        });
+        apu = new Apu(new Apu.Timing(Region.NTSC));
         write(FRAME_COUNTER, 0x40);
     }
 
@@ -42,6 +40,19 @@ class ApuTest {
     private void clock(int cycles) {
         for (int i = 0; i < cycles; i++) {
             apu.clock(0);
+            if (apu.wantsSample()) {
+                feedSample();
+            }
+        }
+    }
+
+    /** Stands in for the DMA unit, with a CPU that can always stop. */
+    private void feedSample() {
+        if (apu.isGetCycle() && apu.isReadyForSample()) {
+            dmcFetches++;
+            apu.loadSample((byte) 0xFF);
+        } else {
+            apu.waitForSample();
         }
     }
 
@@ -249,6 +260,7 @@ class ApuTest {
         clock(100);
         assertTrue(apu.irqPending());
         assertEquals(FRAME_IRQ, status());
+        clock(2);
         assertFalse(apu.irqPending());
     }
 

@@ -67,7 +67,7 @@ public final class RamAdapter extends Mapper {
             case 0x4031 -> drive.read();
             case 0x4032 -> readDriveStatus();
             case 0x4033 -> connector & 0x7F | (drive.isMotorOn() ? connector & 0x80 : 0);
-            default -> address >> 8;
+            default -> openBus();
         };
     }
 

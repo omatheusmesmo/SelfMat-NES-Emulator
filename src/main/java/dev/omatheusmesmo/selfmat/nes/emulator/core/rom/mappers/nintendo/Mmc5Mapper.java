@@ -96,7 +96,7 @@ public class Mmc5Mapper extends Mapper {
         if (address >= EXTENDED_RAM_START) {
             return background.cpuRead(address - EXTENDED_RAM_START);
         }
-        return address >= REGISTERS_START ? (byte) readRegister(address) : 0;
+        return address >= REGISTERS_START ? (byte) readRegister(address) : openBus();
     }
 
     private byte readProgram(int address) {

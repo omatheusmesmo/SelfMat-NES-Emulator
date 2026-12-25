@@ -4,7 +4,6 @@ import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
 
 import java.util.Set;
-import java.util.function.IntUnaryOperator;
 
 /**
  * The NES Audio Processing Unit (NTSC 2A03): two pulse channels, triangle, noise and DMC, plus the frame
@@ -51,18 +50,13 @@ public final class Apu {
     private boolean fiveStepMode;
     private boolean frameIrqInhibited;
     private boolean frameIrqPending;
+    /** Whether the status has been read since the frame IRQ flag was last cleared. */
+    private boolean frameIrqAcknowledged;
 
-    /**
-     * @param memoryReader Fetches a byte of CPU memory for the DMC, halting the CPU while it does.
-     */
-    public Apu(IntUnaryOperator memoryReader) {
-        this(memoryReader, new Timing(Region.NTSC));
-    }
-
-    public Apu(IntUnaryOperator memoryReader, Timing timing) {
+    public Apu(Timing timing) {
         this.timing = timing;
         this.noise = new NoiseChannel(timing.noisePeriods());
-        this.dmc = new DmcChannel(memoryReader, timing.dmcPeriods());
+        this.dmc = new DmcChannel(timing.dmcPeriods());
         this.samples = new SampleBuffer(timing.cpuFrequency());
     }
 
@@ -71,6 +65,10 @@ public final class Apu {
      * @param cartridgeLevel The sound made by the cartridge, which the board adds to the output of the console.
      */
     public void clock(double cartridgeLevel) {
+        if (frameIrqAcknowledged && !oddCycle) {
+            frameIrqAcknowledged = false;
+            frameIrqPending = false;
+        }
         clockFrameCounter();
         pulse1.length().applyWrites();
         pulse2.length().applyWrites();
@@ -112,6 +110,7 @@ public final class Apu {
     public void reset() {
         writeRegister(STATUS_REGISTER, (byte) 0);
         frameIrqPending = false;
+        frameIrqAcknowledged = false;
         frameCycle = CYCLES_BEFORE_FIRST_INSTRUCTION;
         oddCycle = false;
     }
@@ -129,14 +128,15 @@ public final class Apu {
             pulse2.length().setEnabled((value & 0x02) != 0);
             triangle.length().setEnabled((value & 0x04) != 0);
             noise.length().setEnabled((value & 0x08) != 0);
-            dmc.setEnabled((value & 0x10) != 0);
+            dmc.setEnabled((value & 0x10) != 0, isGetCycle());
         } else if (register == FRAME_COUNTER_REGISTER) {
             writeFrameCounter(value);
         }
     }
 
     /**
-     * Reads $4015: which channels are still playing and which IRQs are pending. Acknowledges the frame IRQ.
+     * Reads $4015: which channels are still playing and which IRQs are pending. Acknowledges the frame IRQ, whose flag
+     * goes away when the next get cycle begins.
      */
     public byte readStatus() {
         int status = (pulse1.length().isActive() ? 0x01 : 0)
@@ -146,7 +146,7 @@ public final class Apu {
                 | (dmc.isActive() ? 0x10 : 0)
                 | (frameIrqPending ? 0x40 : 0)
                 | (dmc.irqPending() ? 0x80 : 0);
-        frameIrqPending = false;
+        frameIrqAcknowledged = true;
         return (byte) status;
     }
 
@@ -154,14 +154,38 @@ public final class Apu {
      * @return True while the frame counter or the DMC holds the CPU IRQ line.
      */
     public boolean irqPending() {
-        return frameIrqPending || dmc.irqPending();
+        return frameIrqPending && !frameIrqInhibited || dmc.irqPending();
     }
 
     /**
-     * @return True on odd CPU cycles. An OAM DMA requested on an even one needs one more cycle to align.
+     * @return True in the first half of an APU cycle, in which a DMA can read, and false in the second one, in which it
+     * can write.
      */
-    public boolean onOddCycle() {
+    public boolean isGetCycle() {
         return oddCycle;
+    }
+
+    /** @return Whether the DMC needs the bus to fetch a sample. */
+    public boolean wantsSample() {
+        return dmc.wantsSample();
+    }
+
+    /** @return Whether the DMC has already waited for the cycles that it needs after the CPU stops. */
+    public boolean isReadyForSample() {
+        return dmc.isReadyForSample();
+    }
+
+    /** Spends a cycle in which the CPU is stopped and the sample cannot be read yet. */
+    public void waitForSample() {
+        dmc.waitForSample();
+    }
+
+    public int sampleAddress() {
+        return dmc.sampleAddress();
+    }
+
+    public void loadSample(byte sample) {
+        dmc.loadSample(sample & 0xFF);
     }
 
     /**
@@ -207,7 +231,8 @@ public final class Apu {
     }
 
     /**
-     * Four-step mode ends with an IRQ. Five-step mode is longer, never raises it and skips one quarter.
+     * Four-step mode ends with an IRQ. Five-step mode is longer, never raises it and skips one quarter. The flag is set
+     * in three cycles in a row, and the inhibit bit only has a say in the last one.
      */
     private void clockFrameCounter() {
         frameCycle++;
@@ -218,8 +243,8 @@ public final class Apu {
             clockQuarterFrame();
             clockHalfFrame();
         }
-        if (frameCycle >= timing.fourStepEnd() - 1 && !fiveStepMode && !frameIrqInhibited) {
-            frameIrqPending = true;
+        if (frameCycle >= timing.fourStepEnd() - 1 && !fiveStepMode) {
+            frameIrqPending = frameCycle <= end || !frameIrqInhibited;
         }
         if (frameCycle > end) {
             frameCycle = 0;
@@ -253,5 +278,6 @@ public final class Apu {
         fiveStepMode = state.sync(fiveStepMode);
         frameIrqInhibited = state.sync(frameIrqInhibited);
         frameIrqPending = state.sync(frameIrqPending);
+        frameIrqAcknowledged = state.sync(frameIrqAcknowledged);
     }
 }

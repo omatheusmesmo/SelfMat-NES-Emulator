@@ -2,8 +2,6 @@ package dev.omatheusmesmo.selfmat.nes.emulator.core.apu;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
 
-import java.util.function.IntUnaryOperator;
-
 /**
  * The delta modulation channel. It plays 1-bit samples straight from CPU memory, where each bit moves the
  * 7-bit output level up or down by two.
@@ -19,7 +17,11 @@ final class DmcChannel {
     private static final int MAX_LEVEL = 127;
     private static final int BITS_PER_SAMPLE_BYTE = 8;
 
-    private final IntUnaryOperator memoryReader;
+    /** Starting or stopping takes until the second APU cycle after the one of the write. */
+    private static final int DELAY_FROM_GET_CYCLE = 4;
+    private static final int DELAY_FROM_PUT_CYCLE = 3;
+    /** The CPU takes one cycle to stop, and the memory reader wastes another one. */
+    private static final int CYCLES_BEFORE_FETCH = 2;
 
     private boolean irqEnabled;
     private boolean irqPending;
@@ -40,11 +42,13 @@ final class DmcChannel {
     private int bitsRemaining = BITS_PER_SAMPLE_BYTE;
     private boolean silent = true;
 
-    /**
-     * @param memoryReader Fetches a byte of CPU memory, halting the CPU while it does.
-     */
-    DmcChannel(IntUnaryOperator memoryReader, int[] periods) {
-        this.memoryReader = memoryReader;
+    /** Whether the memory reader works. It lags behind {@link #isActive()}, because of the delay. */
+    private boolean reading;
+    private int cyclesToSwitch;
+    private boolean sampleWanted;
+    private int cyclesWaited;
+
+    DmcChannel(int[] periods) {
         this.periods = periods;
         this.period = periods[0];
         this.timer = period - 1;
@@ -70,14 +74,17 @@ final class DmcChannel {
     /**
      * Starts the sample if it is not already playing, or stops fetching. Either way the IRQ is acknowledged.
      */
-    void setEnabled(boolean enabled) {
+    void setEnabled(boolean enabled, boolean onGetCycle) {
         irqPending = false;
-        if (!enabled) {
-            bytesRemaining = 0;
-        } else if (bytesRemaining == 0) {
-            startSample();
-            fillBuffer();
+        if (enabled && bytesRemaining > 0) {
+            return;
         }
+        if (enabled) {
+            startSample();
+        } else {
+            bytesRemaining = 0;
+        }
+        cyclesToSwitch = onGetCycle ? DELAY_FROM_GET_CYCLE : DELAY_FROM_PUT_CYCLE;
     }
 
     boolean isActive() {
@@ -92,6 +99,12 @@ final class DmcChannel {
      * Advances the output unit. Called every CPU cycle.
      */
     void clockTimer() {
+        if (cyclesToSwitch > 0) {
+            cyclesToSwitch--;
+            if (cyclesToSwitch == 0) {
+                switchReader();
+            }
+        }
         if (timer > 0) {
             timer--;
             return;
@@ -110,7 +123,7 @@ final class DmcChannel {
             silent = !bufferFull;
             shiftRegister = buffer;
             bufferFull = false;
-            fillBuffer();
+            sampleWanted |= reading;
         }
     }
 
@@ -123,20 +136,61 @@ final class DmcChannel {
         bytesRemaining = sampleLength;
     }
 
-    private void fillBuffer() {
-        if (bufferFull || bytesRemaining == 0) {
+    /**
+     * Puts a start or a stop into effect. A stop only gives up a fetch when the CPU has barely stopped for it, which
+     * costs it one cycle for nothing.
+     */
+    private void switchReader() {
+        reading = isActive();
+        if (reading) {
+            sampleWanted |= !bufferFull;
+        } else if (cyclesWaited < CYCLES_BEFORE_FETCH) {
+            sampleWanted = false;
+            cyclesWaited = 0;
+        }
+    }
+
+    boolean wantsSample() {
+        return sampleWanted;
+    }
+
+    boolean isReadyForSample() {
+        return cyclesWaited == CYCLES_BEFORE_FETCH;
+    }
+
+    void waitForSample() {
+        if (cyclesWaited < CYCLES_BEFORE_FETCH) {
+            cyclesWaited++;
+        }
+    }
+
+    int sampleAddress() {
+        return currentAddress;
+    }
+
+    /** Fills the buffer in a get cycle. The byte may arrive after the sample was stopped, and then it plays alone. */
+    void loadSample(int sample) {
+        sampleWanted = false;
+        cyclesWaited = 0;
+        buffer = sample;
+        bufferFull = true;
+        if (bytesRemaining == 0) {
             return;
         }
-        buffer = memoryReader.applyAsInt(currentAddress) & 0xFF;
-        bufferFull = true;
         currentAddress = currentAddress == 0xFFFF ? 0x8000 : currentAddress + 1;
         bytesRemaining--;
         if (bytesRemaining == 0) {
-            if (loop) {
-                startSample();
-            } else {
-                irqPending = irqEnabled;
-            }
+            endSample();
+        }
+    }
+
+    private void endSample() {
+        if (loop) {
+            startSample();
+        } else {
+            currentAddress = sampleAddress;
+            irqPending = irqEnabled;
+            cyclesToSwitch = DELAY_FROM_GET_CYCLE;
         }
     }
 
@@ -156,5 +210,9 @@ final class DmcChannel {
         shiftRegister = state.sync(shiftRegister);
         bitsRemaining = state.sync(bitsRemaining);
         silent = state.sync(silent);
+        reading = state.sync(reading);
+        cyclesToSwitch = state.sync(cyclesToSwitch);
+        sampleWanted = state.sync(sampleWanted);
+        cyclesWaited = state.sync(cyclesWaited);
     }
 }

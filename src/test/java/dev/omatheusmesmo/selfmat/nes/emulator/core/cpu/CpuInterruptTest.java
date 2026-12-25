@@ -12,6 +12,7 @@ class CpuInterruptTest {
     private static final int STA_ABS = 0x8D;
     private static final int BRK = 0x00;
     private static final int LDA_IMM = 0xA9;
+    private static final int NOP = 0xEA;
     private static final int RTI = 0x40;
     private static final int HANDLER = 0x0700;
     private static final int INTERRUPT_CYCLES = 7;
@@ -19,10 +20,11 @@ class CpuInterruptTest {
     @Test
     @DisplayName("NMI pushes the current PC and status with B clear, sets I, and jumps through $FFFA")
     void nmiEntrySequence() {
-        CpuHarness h = CpuHarness.program(LDA_IMM, 0x42).nmiVector(HANDLER);
+        CpuHarness h = afterNop(LDA_IMM, 0x42).nmiVector(HANDLER);
         h.cpu.statusRegister = CARRY_FLAG | UNUSED_FLAG;
 
         h.cpu.requestNmi();
+        h.step();
         int cycles = h.step();
 
         assertEquals(INTERRUPT_CYCLES, cycles);
@@ -37,10 +39,11 @@ class CpuInterruptTest {
     @Test
     @DisplayName("NMI cannot be masked by the Interrupt Disable flag")
     void nmiIgnoresInterruptDisable() {
-        CpuHarness h = CpuHarness.program(LDA_IMM, 0x42).nmiVector(HANDLER);
+        CpuHarness h = afterNop(LDA_IMM, 0x42).nmiVector(HANDLER);
         h.cpu.setFlag(INTERRUPT_DISABLE, true);
 
         h.cpu.requestNmi();
+        h.step();
         h.step();
 
         assertEquals(HANDLER, h.cpu.programCounter);
@@ -49,10 +52,11 @@ class CpuInterruptTest {
     @Test
     @DisplayName("one NMI request is serviced exactly once")
     void nmiIsEdgeTriggered() {
-        CpuHarness h = CpuHarness.program(LDA_IMM, 0x42).nmiVector(HANDLER);
+        CpuHarness h = afterNop(LDA_IMM, 0x42).nmiVector(HANDLER);
         h.load(HANDLER, LDA_IMM, 0x07);
 
         h.cpu.requestNmi();
+        h.step();
         h.step();
         h.step();
 
@@ -63,11 +67,12 @@ class CpuInterruptTest {
     @Test
     @DisplayName("RTI after NMI resumes the interrupted instruction with the original flags")
     void rtiResumesInterruptedProgram() {
-        CpuHarness h = CpuHarness.program(LDA_IMM, 0x42).nmiVector(HANDLER);
+        CpuHarness h = afterNop(LDA_IMM, 0x42).nmiVector(HANDLER);
         h.load(HANDLER, RTI);
         h.cpu.statusRegister = CARRY_FLAG | UNUSED_FLAG;
 
         h.cpu.requestNmi();
+        h.step();
         h.step();
         h.step();
 
@@ -99,10 +104,11 @@ class CpuInterruptTest {
     @Test
     @DisplayName("IRQ is ignored while the Interrupt Disable flag is set")
     void irqMaskedByInterruptDisable() {
-        CpuHarness h = CpuHarness.program(LDA_IMM, 0x42).interruptVector(HANDLER);
+        CpuHarness h = afterNop(LDA_IMM, 0x42).interruptVector(HANDLER);
         h.cpu.setFlag(INTERRUPT_DISABLE, true);
 
         h.cpu.setIrqLine(true);
+        h.step();
         h.step();
 
         assertEquals(0x0602, h.cpu.programCounter);
@@ -112,10 +118,11 @@ class CpuInterruptTest {
     @Test
     @DisplayName("IRQ pushes PC and status with B clear, sets I, and jumps through $FFFE in 7 cycles")
     void irqEntrySequence() {
-        CpuHarness h = CpuHarness.program(LDA_IMM, 0x42).interruptVector(HANDLER);
+        CpuHarness h = afterNop(LDA_IMM, 0x42).interruptVector(HANDLER);
         h.cpu.statusRegister = UNUSED_FLAG;
 
         h.cpu.setIrqLine(true);
+        h.step();
         int cycles = h.step();
 
         assertEquals(INTERRUPT_CYCLES, cycles);
@@ -133,9 +140,10 @@ class CpuInterruptTest {
         brk.cpu.setFlag(INTERRUPT_DISABLE, false);
         brk.step();
 
-        CpuHarness irq = CpuHarness.program(LDA_IMM, 0x42).interruptVector(HANDLER);
+        CpuHarness irq = afterNop(LDA_IMM, 0x42).interruptVector(HANDLER);
         irq.cpu.setFlag(INTERRUPT_DISABLE, false);
         irq.cpu.setIrqLine(true);
+        irq.step();
         irq.step();
 
         int statusSlot = STACK_PAGE_START + INITIAL_STACK_POINTER - 2;
@@ -146,11 +154,12 @@ class CpuInterruptTest {
     @Test
     @DisplayName("IRQ is level-triggered: it fires again after RTI while the line is held, and stops once released")
     void irqIsLevelTriggered() {
-        CpuHarness h = CpuHarness.program(LDA_IMM, 0x42).interruptVector(HANDLER);
+        CpuHarness h = afterNop(LDA_IMM, 0x42).interruptVector(HANDLER);
         h.load(HANDLER, RTI);
         h.cpu.setFlag(INTERRUPT_DISABLE, false);
 
         h.cpu.setIrqLine(true);
+        h.step();
         h.step();
         assertEquals(HANDLER, h.cpu.programCounter);
 
@@ -160,8 +169,8 @@ class CpuInterruptTest {
         h.step();
         assertEquals(HANDLER, h.cpu.programCounter);
 
-        h.step();
         h.cpu.setIrqLine(false);
+        h.step();
         h.step();
         assertEquals(0x0602, h.cpu.programCounter);
         assertEquals(0x42, h.cpu.accumulator);
@@ -170,11 +179,12 @@ class CpuInterruptTest {
     @Test
     @DisplayName("NMI takes priority over IRQ when both are pending")
     void nmiBeatsIrq() {
-        CpuHarness h = CpuHarness.program(LDA_IMM, 0x42).nmiVector(0x0800).interruptVector(HANDLER);
+        CpuHarness h = afterNop(LDA_IMM, 0x42).nmiVector(0x0800).interruptVector(HANDLER);
         h.cpu.setFlag(INTERRUPT_DISABLE, false);
 
         h.cpu.setIrqLine(true);
         h.cpu.requestNmi();
+        h.step();
         h.step();
 
         assertEquals(0x0800, h.cpu.programCounter);
@@ -238,9 +248,17 @@ class CpuInterruptTest {
         assertEquals(0x42, h.cpu.accumulator);
     }
 
+    /** The CPU looks for interrupts in the last cycle of an instruction, so there has to be one before the program. */
+    private static CpuHarness afterNop(int... program) {
+        int[] bytes = new int[program.length + 1];
+        bytes[0] = NOP;
+        System.arraycopy(program, 0, bytes, 1, program.length);
+        return CpuHarness.programAt(CpuHarness.DEFAULT_ORIGIN - 1, bytes);
+    }
+
     private static void clock(CpuHarness h, int cycles) {
         for (int i = 0; i < cycles; i++) {
-            h.cpu.clock();
+            h.clock();
         }
     }
 }

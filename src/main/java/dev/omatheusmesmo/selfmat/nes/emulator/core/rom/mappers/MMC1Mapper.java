@@ -75,7 +75,7 @@ public class MMC1Mapper extends Mapper {
             if (prgRamEnabled) {
                 return prgRamData[prgRamOffset() + address - CPU_PRG_RAM_START];
             }
-            return 0; // Open bus behavior if PRG RAM is disabled
+            return openBus();
         }
 
         if (address >= CPU_PRG_ROM_START) {
@@ -87,7 +87,7 @@ public class MMC1Mapper extends Mapper {
                 return prgRomData[mappedAddress % prgRomData.length];
             }
         }
-        return 0;
+        return openBus();
     }
 
     @Override

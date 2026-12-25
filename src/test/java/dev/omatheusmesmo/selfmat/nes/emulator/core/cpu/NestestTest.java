@@ -43,7 +43,7 @@ class NestestTest {
         ICartridge cartridge = new RomLoader().loadRom(resourcePath(ROM_RESOURCE).toString());
         Bus bus = new Bus(cartridge);
         CPU cpu = new CPU(bus);
-        cpu.programCounter = AUTOMATION_START_ADDRESS;
+        cpu.jumpTo(AUTOMATION_START_ADDRESS);
         long cycles = CYCLES_AFTER_RESET;
 
         for (int line = 0; line < reference.size(); line++) {
@@ -52,7 +52,10 @@ class NestestTest {
             if (!expected.equals(actual)) {
                 fail(divergenceMessage(reference, line, expected, actual));
             }
-            cycles += cpu.step();
+            do {
+                cpu.clock();
+                cycles++;
+            } while (!cpu.isBetweenInstructions());
         }
 
         assertEquals(0x00, bus.read(RESULT_BYTE_OFFICIAL) & 0xFF,

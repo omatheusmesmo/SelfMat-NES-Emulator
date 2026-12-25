@@ -46,7 +46,7 @@ final class X1005Mapper extends BankedMapper {
         if (address >= CPU_PRG_ROM_START) {
             return super.cpuRead(address);
         }
-        return address >= RAM_START && ramEnabled ? prgRamData[address % RAM_SIZE] : (byte) (address >> 8);
+        return address >= RAM_START && ramEnabled ? prgRamData[address % RAM_SIZE] : openBus();
     }
 
     @Override
