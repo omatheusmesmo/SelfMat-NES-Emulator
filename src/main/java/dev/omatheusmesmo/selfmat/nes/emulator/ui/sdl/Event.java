@@ -49,6 +49,11 @@ public sealed interface Event {
     record Wheel(float amount) implements Event {
     }
 
-    record FileDropped(Path path) implements Event {
+    /** A file or a folder that was dropped on the window or chosen in the file explorer of the system. */
+    record FileChosen(Path path) implements Event {
+    }
+
+    /** The system could not show its file explorer. */
+    record PickerFailed(String reason) implements Event {
     }
 }

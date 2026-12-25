@@ -10,14 +10,19 @@ import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * What the interface remembers between runs. A file that cannot be read or written is not worth stopping for.
  */
 final class Settings {
 
+    private static final String FOLDERS = "library.folders";
+    /** The only folder that the first versions remembered. */
     private static final String FOLDER = "library.folder";
     private static final String REGION = "region.";
     private static final String ZAPPER = "zapper.";
@@ -55,12 +60,23 @@ final class Settings {
         return base.resolve("selfmat-nes").resolve("settings.properties");
     }
 
-    Optional<Path> folder() {
-        return Optional.ofNullable(values.getProperty(FOLDER)).map(Path::of).filter(Files::isDirectory);
+    /** @return The folders of the library, even those that are not there now, as on a drive that is not connected. */
+    List<Path> folders() {
+        return values.getProperty(FOLDERS, values.getProperty(FOLDER, "")).lines().map(Path::of).toList();
     }
 
-    void setFolder(Path folder) {
-        set(FOLDER, folder.toString());
+    void addFolder(Path folder) {
+        if (!folders().contains(folder)) {
+            setFolders(Stream.concat(folders().stream(), Stream.of(folder)));
+        }
+    }
+
+    void removeFolder(Path folder) {
+        setFolders(folders().stream().filter(other -> !other.equals(folder)));
+    }
+
+    private void setFolders(Stream<Path> folders) {
+        set(FOLDERS, folders.map(Path::toString).collect(Collectors.joining("\n")));
     }
 
     FastForward fastForward() {

@@ -7,6 +7,8 @@ import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Window;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sound.SoundProfile;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Optional;
@@ -34,6 +36,44 @@ final class GameMenus {
 
     Menu main() {
         return app.session().isShared() ? shared() : alone();
+    }
+
+    /** The menu of the library, where there is no game to go back to. */
+    Menu library() {
+        return new Menu("SELFMAT NES", "Library")
+                .add("Open a game", window::chooseGame)
+                .add("Add a folder", window::chooseFolder)
+                .add("Folders", () -> String.valueOf(settings.folders().size()), () -> app.openMenu(folders()))
+                .add("Look for new games", app::lookForNewGames)
+                .add("Back", app::closeMenu);
+    }
+
+    private Menu folders() {
+        Menu menu = new Menu("LIBRARY", "Folders");
+        for (Path folder : settings.folders()) {
+            menu.add(nameOf(folder), () -> folderState(folder), () -> app.openMenu(folder(folder)));
+        }
+        return menu.add("Add a folder", window::chooseFolder).add("Back", app::closeMenu);
+    }
+
+    private Menu folder(Path folder) {
+        return new Menu(folder.toString(), nameOf(folder))
+                .add("Remove from the library", () -> {
+                    app.removeFolder(folder);
+                    app.closeMenu();
+                    app.closeMenu();
+                    app.openMenu(folders());
+                })
+                .add("Back", app::closeMenu);
+    }
+
+    private String folderState(Path folder) {
+        return Files.isDirectory(folder) ? App.games(app.library().count(folder)) : "Not found";
+    }
+
+    /** The root of a drive has no name of its own. */
+    static String nameOf(Path folder) {
+        return folder.getFileName() == null ? folder.toString() : folder.getFileName().toString();
     }
 
     private Menu shared() {

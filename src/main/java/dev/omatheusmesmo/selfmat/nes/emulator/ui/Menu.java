@@ -20,12 +20,19 @@ final class Menu {
     }
 
     private final String heading;
+    private final String title;
     private final List<Option> options = new ArrayList<>();
     private int selected;
 
     /** @param heading What the menu is about, or null for the main menu of the game. */
     Menu(String heading) {
+        this(heading, null);
+    }
+
+    /** @param title What to show in large letters, or null for the name of the game. */
+    Menu(String heading, String title) {
         this.heading = heading;
+        this.title = title;
     }
 
     Menu add(String label, Runnable choose) {
@@ -48,6 +55,10 @@ final class Menu {
 
     String heading() {
         return heading;
+    }
+
+    String title() {
+        return title;
     }
 
     List<Option> options() {

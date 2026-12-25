@@ -1,6 +1,6 @@
 {
   "reflection": [
-    {"type": "dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Window", "methods": [{"name": "folderChosen", "parameterTypes": ["java.lang.foreign.MemorySegment", "java.lang.foreign.MemorySegment", "int"]}]}
+    {"type": "dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Window", "methods": [{"name": "fileChosen", "parameterTypes": ["java.lang.foreign.MemorySegment", "java.lang.foreign.MemorySegment", "int"]}]}
   ],
   "resources": [
     {"glob": "ui/atlas.gz"},
@@ -30,12 +30,13 @@
       {"returnType": "void*", "parameterTypes": ["jint", "void*", "void*", "void*"]},
       {"returnType": "void*", "parameterTypes": ["void*", "jint", "jint", "jlong"]},
       {"returnType": "void", "parameterTypes": ["void*", "void*", "void*", "void*", "jboolean"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "void*", "void*", "jint", "void*", "jboolean"]},
       {"returnType": "void*", "parameterTypes": ["jint", "jint", "jint", "void*", "jint"]},
       {"returnType": "void*", "parameterTypes": ["void*", "jint", "jint", "jint", "jint"]},
       {"returnType": "jboolean", "parameterTypes": ["void*", "void*", "void*", "jint", "void*", "jint", "void*", "jint", "jint", "void*", "jint", "jint"]}
     ],
     "directUpcalls": [
-      {"class": "dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Window", "method": "folderChosen", "returnType": "void", "parameterTypes": ["void*", "void*", "jint"]}
+      {"class": "dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Window", "method": "fileChosen", "returnType": "void", "parameterTypes": ["void*", "void*", "jint"]}
     ]
   }
 }

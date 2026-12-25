@@ -91,7 +91,7 @@ final class Stage {
         updatePicture(app, seconds);
         animate(app, seconds);
 
-        float libraryAlpha = Math.max(0, 1 - gameShare * 1.6f);
+        float libraryAlpha = Math.max(0, 1 - gameShare * 1.6f) * (1 - pauseShare);
         drawBackground(1 - gameShare);
         Box screen = screenBox();
         drawLight(screen);
@@ -191,7 +191,7 @@ final class Stage {
             shownNotice = notice;
         }
         noticeShare = approach(noticeShare, notice.isEmpty() ? 0 : 1, SCREEN_SPEED, seconds);
-        pauseShare = approach(pauseShare, app.mode() == App.Mode.PAUSED ? 1 : 0, SCREEN_SPEED, seconds);
+        pauseShare = approach(pauseShare, app.menu() != null ? 1 : 0, SCREEN_SPEED, seconds);
         debugShare = approach(debugShare, app.mode() == App.Mode.DEBUGGING ? 1 : 0, SCREEN_SPEED, seconds);
     }
 
@@ -246,15 +246,14 @@ final class Stage {
     private void drawHeader(App app, float slide, float alpha) {
         Wordmark.draw(canvas, MARGIN + slide, 56, WORDMARK_PIXEL, alpha);
         int count = app.library().entries().size();
-        String summary = count == 1 ? "1 game" : count + " games";
-        canvas.text(Font.BODY, count == 0 ? "An NES, one dot at a time" : summary, MARGIN + slide, 122, Theme.DIM, alpha);
+        canvas.text(Font.BODY, count == 0 ? "An NES, one dot at a time" : App.games(count), MARGIN + slide, 122, Theme.DIM, alpha);
     }
 
     private void drawList(App app, float slide, float alpha) {
         List<RomEntry> entries = app.library().entries();
         float x = MARGIN + slide;
         if (entries.isEmpty()) {
-            drawEmptyLibrary(x, alpha);
+            drawEmptyLibrary(app.library().isLooking(), x, alpha);
             return;
         }
         float barY = LIST_TOP + (selectionRow - scroll) * ROW_HEIGHT;
@@ -291,10 +290,14 @@ final class Stage {
         return Math.clamp(Math.min(below, above), 0, 1);
     }
 
-    private void drawEmptyLibrary(float x, float alpha) {
+    private void drawEmptyLibrary(boolean looking, float x, float alpha) {
+        if (looking) {
+            canvas.text(Font.TITLE, "Looking for games", x, LIST_TOP + 40, Theme.TEXT, alpha);
+            return;
+        }
         canvas.text(Font.TITLE, "No games here yet", x, LIST_TOP + 40, Theme.TEXT, alpha);
-        canvas.text(Font.BODY, "Drop a game or a folder on this", x, LIST_TOP + 98, Theme.SOFT, alpha);
-        canvas.text(Font.BODY, "window, or press O to choose a folder.", x, LIST_TOP + 124, Theme.SOFT, alpha);
+        canvas.text(Font.BODY, "Press O to add the folder of your games,", x, LIST_TOP + 98, Theme.SOFT, alpha);
+        canvas.text(Font.BODY, "or drop games and folders on this window.", x, LIST_TOP + 124, Theme.SOFT, alpha);
     }
 
     private void drawDetails(App app, float alpha) {
@@ -334,7 +337,8 @@ final class Stage {
         float x = MARGIN;
         x = drawHint("Up / Down", "choose", x, y, alpha);
         x = drawHint("Enter", "play", x, y, alpha);
-        x = drawHint("O", "open folder", x, y, alpha);
+        x = drawHint("O", "add folder", x, y, alpha);
+        x = drawHint("Esc", "menu", x, y, alpha);
         x = drawHint("C", "filter", x, y, alpha);
         drawHint("F11", "fullscreen", x, y, alpha);
         String signature = "by omatheusmesmo";
@@ -417,8 +421,9 @@ final class Stage {
             drawOptionPicture(app, alpha);
         }
         boolean main = shownMenu.heading() == null;
-        canvas.text(Font.LABEL, main ? "PAUSED" : shownMenu.heading(), x + 22, menuTop - 104, Theme.MINT, alpha);
-        String title = app.session() == null ? "" : app.session().rom().title();
+        String heading = canvas.fit(Font.LABEL, main ? "PAUSED" : shownMenu.heading(), canvas.width() - 2 * MARGIN);
+        canvas.text(Font.LABEL, heading, x + 22, menuTop - 104, Theme.MINT, alpha);
+        String title = shownMenu.title() != null ? shownMenu.title() : app.session() == null ? "" : app.session().rom().title();
         canvas.text(Font.TITLE, canvas.fit(Font.TITLE, title, canvas.width() - 2 * MARGIN), x + 22, menuTop - 80, Theme.TEXT, alpha);
 
         float barY = menuTop + (menuRow - menuScroll) * MENU_ROW_HEIGHT;
