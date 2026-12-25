@@ -26,6 +26,11 @@ public class Ppu {
     private static final int SCANLINE_DETECTION_DOT = 4;
     private static final int SPRITE_FETCH_DOT = 257;
     private static final int ODD_FRAME_DECISION_DOT = 338;
+    /**
+     * The hardware clears all the flags at once, but a read of the status takes the vertical blank when it begins and
+     * the sprite flags when it ends, two dots later. So the CPU sees them go away two dots before, on the previous line.
+     */
+    private static final int SPRITE_FLAGS_CLEAR_DOT = DOTS_PER_SCANLINE - 1;
 
     private static final int CONTROL_VERTICAL_INCREMENT = 0x04;
     private static final int CONTROL_SPRITE_TABLE = 0x08;
@@ -42,6 +47,9 @@ public class Ppu {
     private static final int STATUS_OVERFLOW = 0x20;
     private static final int STATUS_SPRITE_ZERO_HIT = 0x40;
     private static final int STATUS_VBLANK = 0x80;
+    private static final int STATUS_BITS = STATUS_VBLANK | STATUS_SPRITE_ZERO_HIT | STATUS_OVERFLOW;
+    /** The palette only has these bits. */
+    private static final int COLOR_BITS = 0x3F;
 
     private static final int COARSE_X = 0x001F;
     private static final int COARSE_Y = 0x03E0;
@@ -69,7 +77,7 @@ public class Ppu {
     private int status;
     private int oamAddress;
     private int readBuffer;
-    private int ioLatch;
+    private final RegisterLatch latch = new RegisterLatch();
     private boolean vblankSuppressed;
     private boolean skipLastDot;
 
@@ -116,9 +124,11 @@ public class Ppu {
             }
         } else if (scanline == preRenderScanline) {
             if (dot == 1) {
-                status = 0;
+                status &= ~STATUS_VBLANK;
             }
             renderingScanline();
+        } else if (scanline == preRenderScanline - 1 && dot == SPRITE_FLAGS_CLEAR_DOT) {
+            status &= STATUS_VBLANK;
         } else if (scanline == SCREEN_HEIGHT && dot == 0) {
             bus.enter(PpuPhase.PICTURE_END);
         } else if (scanline == vblankScanline && dot == 1) {
@@ -160,16 +170,16 @@ public class Ppu {
     public byte readRegister(int register) {
         switch (register) {
             case 2 -> {
-                ioLatch = status | (ioLatch & 0x1F);
+                latch.drive(status, STATUS_BITS, totalDots);
                 status &= ~STATUS_VBLANK;
                 secondWrite = false;
                 vblankSuppressed = scanline == vblankScanline && dot == 1;
             }
-            case 4 -> ioLatch = sprites.read(oamAddress);
-            case 7 -> ioLatch = readData();
+            case 4 -> latch.drive(sprites.read(oamAddress), 0xFF, totalDots);
+            case 7 -> readData();
             default -> { }
         }
-        return (byte) ioLatch;
+        return (byte) latch.read(totalDots);
     }
 
     /**
@@ -178,7 +188,7 @@ public class Ppu {
      */
     public void writeRegister(int register, byte data) {
         int value = data & 0xFF;
-        ioLatch = value;
+        latch.drive(value, 0xFF, totalDots);
         switch (register) {
             case 0 -> {
                 control = value;
@@ -478,14 +488,15 @@ public class Ppu {
      * Reads VRAM through a one-byte buffer, so the CPU gets the value of the previous read. Palette reads
      * skip the buffer, which is filled with the nametable byte that lies under the palette addresses.
      */
-    private int readData() {
+    private void readData() {
         boolean palette = (vramAddress & 0x3F00) == 0x3F00;
-        int result = palette
-                ? bus.read(vramAddress) & (isSet(mask, MASK_GRAYSCALE) ? 0x30 : 0x3F) | ioLatch & 0xC0
-                : readBuffer;
+        if (palette) {
+            latch.drive(bus.read(vramAddress) & (isSet(mask, MASK_GRAYSCALE) ? 0x30 : COLOR_BITS), COLOR_BITS, totalDots);
+        } else {
+            latch.drive(readBuffer, 0xFF, totalDots);
+        }
         readBuffer = bus.read(palette ? vramAddress - 0x1000 : vramAddress);
         incrementVramAddress();
-        return result;
     }
 
     private void incrementVramAddress() {
@@ -505,7 +516,7 @@ public class Ppu {
         status = state.sync(status);
         oamAddress = state.sync(oamAddress);
         readBuffer = state.sync(readBuffer);
-        ioLatch = state.sync(ioLatch);
+        latch.sync(state);
         vblankSuppressed = state.sync(vblankSuppressed);
         skipLastDot = state.sync(skipLastDot);
         vramAddress = state.sync(vramAddress);
