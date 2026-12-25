@@ -23,6 +23,8 @@ public class Ppu {
 
     private static final int VBLANK_SCANLINE = 241;
     private static final int PRE_RENDER_SCANLINE = 261;
+    /** Where the third read of the same nametable address reveals a new scanline to the MMC5. */
+    private static final int SCANLINE_DETECTION_DOT = 4;
     private static final int SPRITE_FETCH_DOT = 257;
     private static final int ODD_FRAME_DECISION_DOT = 338;
 
@@ -106,6 +108,8 @@ public class Ppu {
                 status = 0;
             }
             renderingScanline();
+        } else if (scanline == SCREEN_HEIGHT && dot == 0) {
+            bus.enter(PpuPhase.PICTURE_END);
         } else if (scanline == VBLANK_SCANLINE && dot == 1) {
             if (!vblankSuppressed) {
                 status |= STATUS_VBLANK;
@@ -259,12 +263,18 @@ public class Ppu {
             announceSpriteFetches();
         }
         switch (dot) {
+            case SCANLINE_DETECTION_DOT -> {
+                if (scanline != PRE_RENDER_SCANLINE) {
+                    bus.enter(PpuPhase.SCANLINE_START);
+                }
+            }
             case 256 -> incrementY();
             case SPRITE_FETCH_DOT -> {
                 loadShifters();
                 copyPendingBits(HORIZONTAL_BITS);
                 prepareSprites();
             }
+            case 320 -> bus.enter(PpuPhase.BACKGROUND_FETCHES);
             case 337 -> loadShifters();
             default -> { }
         }
@@ -293,6 +303,7 @@ public class Ppu {
 
     private void prepareSprites() {
         oamAddress = 0;
+        bus.enter(PpuPhase.SPRITE_FETCHES);
         int height = isSet(control, CONTROL_TALL_SPRITES) ? 16 : 8;
         int table = isSet(control, CONTROL_SPRITE_TABLE) ? 0x1000 : 0;
         boolean overflow = sprites.prepareLineAfter(scanline, height, table, bus);

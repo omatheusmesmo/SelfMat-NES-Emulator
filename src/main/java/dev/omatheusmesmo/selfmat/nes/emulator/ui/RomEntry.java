@@ -20,7 +20,7 @@ record RomEntry(Path path, String title, int mapper, int prgKilobytes, int chrKi
     private static final int HEADER_BYTES = 16;
     private static final Map<Integer, String> BOARDS = Map.ofEntries(
             Map.entry(0, "NROM"), Map.entry(1, "MMC1"), Map.entry(2, "UxROM"), Map.entry(3, "CNROM"),
-            Map.entry(4, "MMC3"), Map.entry(7, "AxROM"), Map.entry(9, "MMC2"), Map.entry(10, "MMC4"),
+            Map.entry(4, "MMC3"), Map.entry(5, "MMC5"), Map.entry(7, "AxROM"), Map.entry(9, "MMC2"), Map.entry(10, "MMC4"),
             Map.entry(11, "Color Dreams"), Map.entry(21, "VRC4"), Map.entry(22, "VRC2"),
             Map.entry(23, "VRC2/4"), Map.entry(24, "VRC6"), Map.entry(25, "VRC2/4"), Map.entry(26, "VRC6"),
             Map.entry(34, "BNROM"), Map.entry(66, "GxROM"), Map.entry(69, "FME-7"), Map.entry(71, "Camerica"),

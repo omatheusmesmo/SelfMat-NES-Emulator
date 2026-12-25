@@ -14,6 +14,7 @@ public final class PpuBus {
     private static final int PALETTE_START = 0x3F00;
     private static final int NAMETABLE_SIZE = 0x0400;
     private static final int NAMETABLE_COUNT = 4;
+    private static final int NAMETABLES_MASK = NAMETABLE_COUNT * NAMETABLE_SIZE - 1;
     private static final int PALETTE_SIZE = 32;
 
     private final Mapper mapper;
@@ -33,7 +34,7 @@ public final class PpuBus {
             return mapper.ppuRead(address) & 0xFF;
         }
         if (address < PALETTE_START) {
-            return vram[vramIndex(address)] & 0xFF;
+            return mapper.readNametable(address & NAMETABLES_MASK, vram) & 0xFF;
         }
         return readPalette(address);
     }
@@ -43,7 +44,7 @@ public final class PpuBus {
         if (address < NAMETABLES_START) {
             mapper.ppuWrite(address, (byte) data);
         } else if (address < PALETTE_START) {
-            vram[vramIndex(address)] = (byte) data;
+            mapper.writeNametable(address & NAMETABLES_MASK, (byte) data, vram);
         } else {
             palette[paletteIndex(address)] = (byte) (data & 0x3F);
         }
@@ -65,10 +66,10 @@ public final class PpuBus {
     }
 
     /**
-     * Maps a nametable address to VRAM. The cartridge is asked on every access because it can change the mapping at any time.
+     * Tells the cartridge what the next accesses are for.
      */
-    private int vramIndex(int address) {
-        return mapper.nametableBank((address >> 10) & 0b11) * NAMETABLE_SIZE + (address & (NAMETABLE_SIZE - 1));
+    void enter(PpuPhase phase) {
+        mapper.onPpuPhase(phase);
     }
 
     /**

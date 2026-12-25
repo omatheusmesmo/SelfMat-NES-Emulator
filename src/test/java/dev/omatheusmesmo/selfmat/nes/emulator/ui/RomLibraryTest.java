@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RomLibraryTest {
 
     private static final int MMC3 = 4;
-    private static final int UNSUPPORTED_MAPPER = 5;
+    private static final int UNSUPPORTED_MAPPER = 100;
 
     @TempDir
     Path folder;
@@ -102,7 +102,8 @@ class RomLibraryTest {
     }
 
     private Path rom(String name, int mapper) throws IOException {
-        byte[] header = {'N', 'E', 'S', 0x1A, 2, 1, (byte) (mapper << 4), 0, 0, 0, 0, 0, 0, 0, 0, 0};
+        byte[] header = {'N', 'E', 'S', 0x1A, 2, 1, (byte) (mapper << 4), (byte) (mapper & 0xF0),
+                0, 0, 0, 0, 0, 0, 0, 0};
         return Files.write(folder.resolve(name), header);
     }
 }
