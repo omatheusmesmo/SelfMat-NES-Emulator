@@ -33,15 +33,16 @@ public class DxRomMapper extends BankedMapper {
         if ((address & 1) == 0) {
             selectedRegister = value & 0b111;
         } else {
-            selectBank(value);
+            selectBank(selectedRegister, value);
         }
     }
 
-    private void selectBank(int value) {
-        switch (selectedRegister) {
-            case 0, 1 -> mapChr(selectedRegister * 2, 2, (value & 0x3F) >> 1);
-            case 6, 7 -> mapPrg(selectedRegister - 6, 1, value & 0x0F);
-            default -> mapChr(selectedRegister + 2, 1, value & 0x3F);
+    /** Shows a bank in the window of one of the eight registers. */
+    protected void selectBank(int register, int value) {
+        switch (register) {
+            case 0, 1 -> mapChr(register * 2, 2, (value & 0x3F) >> 1);
+            case 6, 7 -> mapPrg(register - 6, 1, value & 0x0F);
+            default -> mapChr(register + 2, 1, value & 0x3F);
         }
     }
 
