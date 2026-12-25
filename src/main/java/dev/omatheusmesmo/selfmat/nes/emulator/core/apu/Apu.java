@@ -20,6 +20,8 @@ public final class Apu {
     private static final int THIRD_QUARTER = 22371;
     private static final int FOUR_STEP_END = 29829;
     private static final int FIVE_STEP_END = 37281;
+    /** The frame counter starts with the console, while the CPU is still going through its reset sequence. */
+    private static final int CYCLES_BEFORE_FIRST_INSTRUCTION = 7;
     private static final int RESTART_DELAY_ON_EVEN_CYCLE = 3;
     private static final int RESTART_DELAY_ON_ODD_CYCLE = 4;
 
@@ -31,7 +33,7 @@ public final class Apu {
     private final SampleBuffer samples = new SampleBuffer();
 
     private boolean oddCycle;
-    private int frameCycle;
+    private int frameCycle = CYCLES_BEFORE_FIRST_INSTRUCTION;
     private boolean fiveStepMode;
     private boolean frameIrqInhibited;
     private boolean frameIrqPending;
@@ -48,6 +50,10 @@ public final class Apu {
      */
     public void clock() {
         clockFrameCounter();
+        pulse1.length().applyWrites();
+        pulse2.length().applyWrites();
+        triangle.length().applyWrites();
+        noise.length().applyWrites();
         triangle.clockTimer();
         noise.clockTimer();
         dmc.clockTimer();
@@ -65,7 +71,7 @@ public final class Apu {
     public void reset() {
         writeRegister(STATUS_REGISTER, (byte) 0);
         frameIrqPending = false;
-        frameCycle = 0;
+        frameCycle = CYCLES_BEFORE_FIRST_INSTRUCTION;
         oddCycle = false;
     }
 
@@ -111,7 +117,7 @@ public final class Apu {
     }
 
     /**
-     * @return True on odd CPU cycles, when an OAM DMA needs one more cycle to align.
+     * @return True on odd CPU cycles. An OAM DMA requested on an even one needs one more cycle to align.
      */
     public boolean onOddCycle() {
         return oddCycle;

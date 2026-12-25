@@ -25,6 +25,7 @@ public class Ppu {
     private static final int PRE_RENDER_SCANLINE = 261;
     private static final int SPRITE_FETCH_DOT = 257;
     private static final int MAPPER_SCANLINE_DOT = 260;
+    private static final int ODD_FRAME_DECISION_DOT = 338;
 
     private static final int CONTROL_VERTICAL_INCREMENT = 0x04;
     private static final int CONTROL_SPRITE_TABLE = 0x08;
@@ -64,6 +65,8 @@ public class Ppu {
     private int oamAddress;
     private int readBuffer;
     private int ioLatch;
+    private boolean vblankSuppressed;
+    private boolean skipLastDot;
 
     /** Current VRAM address, which doubles as the scroll position while rendering ("v" in the literature). */
     private int vramAddress;
@@ -104,7 +107,10 @@ public class Ppu {
             }
             renderingScanline();
         } else if (scanline == VBLANK_SCANLINE && dot == 1) {
-            status |= STATUS_VBLANK;
+            if (!vblankSuppressed) {
+                status |= STATUS_VBLANK;
+            }
+            vblankSuppressed = false;
         }
         advance();
     }
@@ -125,12 +131,15 @@ public class Ppu {
         pendingAddress = 0;
         fineX = 0;
         secondWrite = false;
+        vblankSuppressed = false;
+        skipLastDot = false;
         sprites.clearLine();
         Arrays.fill(frameBuffer, 0);
     }
 
     /**
-     * Reads a PPU register as seen by the CPU. Write-only registers return the last value on the PPU's I/O bus.
+     * Reads a PPU register as seen by the CPU. Reading the status one dot before vertical blank starts
+     * returns the flag clear and prevents it from being set in that frame. Write-only registers return the last value on the PPU's I/O bus.
      * @param register The register number, from 0 ($2000) to 7 ($2007).
      */
     public byte readRegister(int register) {
@@ -139,6 +148,7 @@ public class Ppu {
                 ioLatch = status | (ioLatch & 0x1F);
                 status &= ~STATUS_VBLANK;
                 secondWrite = false;
+                vblankSuppressed = scanline == VBLANK_SCANLINE && dot == 1;
             }
             case 4 -> ioLatch = sprites.read(oamAddress);
             case 7 -> ioLatch = readData();
@@ -206,9 +216,10 @@ public class Ppu {
     }
 
     private void advance() {
-        boolean skipLastDot = scanline == PRE_RENDER_SCANLINE && dot == DOTS_PER_SCANLINE - 2
-                && frameCount % 2 == 1 && renderingEnabled();
-        dot += skipLastDot ? 2 : 1;
+        if (dot == ODD_FRAME_DECISION_DOT) {
+            skipLastDot = scanline == PRE_RENDER_SCANLINE && frameCount % 2 == 1 && renderingEnabled();
+        }
+        dot += skipLastDot && dot == DOTS_PER_SCANLINE - 2 ? 2 : 1;
         if (dot == DOTS_PER_SCANLINE) {
             dot = 0;
             scanline++;

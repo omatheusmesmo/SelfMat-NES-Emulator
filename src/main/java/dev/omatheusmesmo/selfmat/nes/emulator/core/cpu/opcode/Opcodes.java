@@ -356,7 +356,7 @@ public final class Opcodes {
 
         for (int i = 0; i < OPCODES.length; i++) {
             if (OPCODES[i] == null) {
-                OPCODES[i] = new InstructionMetadata("???", UNKNOWN, 0);
+                OPCODES[i] = new InstructionMetadata("???", UNKNOWN, 1);
             }
         }
     }

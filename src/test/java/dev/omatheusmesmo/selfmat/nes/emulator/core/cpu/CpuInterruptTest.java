@@ -8,6 +8,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CpuInterruptTest {
 
+    private static final int CLI = 0x58;
+    private static final int STA_ABS = 0x8D;
+    private static final int BRK = 0x00;
     private static final int LDA_IMM = 0xA9;
     private static final int RTI = 0x40;
     private static final int HANDLER = 0x0700;
@@ -85,6 +88,7 @@ class CpuInterruptTest {
         h.cpu.clock();
         h.cpu.requestNmi();
         h.cpu.reset();
+        h.cpu.clock();
         h.cpu.clock();
 
         assertEquals(0x0602, h.cpu.programCounter);
@@ -182,14 +186,61 @@ class CpuInterruptTest {
         CpuHarness h = CpuHarness.program(LDA_IMM, 0x42).nmiVector(HANDLER);
 
         h.cpu.clock();
+        assertEquals(0x00, h.cpu.accumulator, "the instruction takes effect on its last cycle");
         h.cpu.requestNmi();
         h.cpu.clock();
 
         assertEquals(0x0602, h.cpu.programCounter);
         assertEquals(0x42, h.cpu.accumulator);
 
+        clock(h, INTERRUPT_CYCLES - 1);
+        assertEquals(0x0602, h.cpu.programCounter);
         h.cpu.clock();
+        assertEquals(HANDLER, h.cpu.programCounter);
+    }
+
+    @Test
+    @DisplayName("CLI lets one more instruction run before a waiting IRQ is taken")
+    void cliDelaysIrqByOneInstruction() {
+        CpuHarness h = CpuHarness.program(CLI, LDA_IMM, 0x42, LDA_IMM, 0x99).interruptVector(HANDLER);
+        h.cpu.setIrqLine(true);
+
+        clock(h, 2 + 2);
+        assertEquals(0x42, h.cpu.accumulator);
+        clock(h, INTERRUPT_CYCLES);
 
         assertEquals(HANDLER, h.cpu.programCounter);
+        assertEquals(0x42, h.cpu.accumulator);
+    }
+
+    @Test
+    @DisplayName("an NMI during BRK takes over its vector but keeps the B flag on the stack")
+    void nmiTakesOverBrk() {
+        CpuHarness h = CpuHarness.program(BRK).interruptVector(0x0500).nmiVector(HANDLER);
+
+        clock(h, 2);
+        h.cpu.requestNmi();
+        clock(h, 5);
+
+        assertEquals(HANDLER, h.cpu.programCounter);
+        assertEquals(BREAK_COMMAND, h.peek(0x0100 + INITIAL_STACK_POINTER - 2) & BREAK_COMMAND);
+    }
+
+    @Test
+    @DisplayName("an OAM DMA suspends the CPU right after the instruction that wrote $4014")
+    void oamDmaSuspendsCpu() {
+        CpuHarness h = CpuHarness.program(STA_ABS, 0x14, 0x40, LDA_IMM, 0x42);
+
+        clock(h, 4 + 514 + 1);
+        assertEquals(0x00, h.cpu.accumulator);
+        clock(h, 1);
+
+        assertEquals(0x42, h.cpu.accumulator);
+    }
+
+    private static void clock(CpuHarness h, int cycles) {
+        for (int i = 0; i < cycles; i++) {
+            h.cpu.clock();
+        }
     }
 }

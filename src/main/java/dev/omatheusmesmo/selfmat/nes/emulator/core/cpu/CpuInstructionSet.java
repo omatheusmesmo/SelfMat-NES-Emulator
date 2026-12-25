@@ -176,7 +176,7 @@ public class CpuInstructionSet {
     public int brk(Operand op) {
         // BRK is 2 bytes (opcode + padding byte). PC already advanced past the opcode in fetch,
         // so the return address pushed on the stack must skip the padding byte as well.
-        cpu.enterInterrupt(cpu.programCounter + 1, true, INTERRUPT_VECTOR_LOW);
+        cpu.enterInterrupt(cpu.programCounter + 1, true);
         return 0;
     }
 
