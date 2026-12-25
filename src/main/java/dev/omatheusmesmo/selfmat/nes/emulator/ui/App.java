@@ -11,6 +11,7 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.function.Predicate;
 
 /**
  * The application: turns input into changes of what is shown and which game runs. The selected ROM of the
@@ -25,6 +26,7 @@ public final class App {
     private static final String TITLE = "SelfMat NES";
     private static final int ROWS_PER_PAGE = 8;
     private static final double PREVIEW_DELAY_SECONDS = 0.25;
+    private static final int MAX_TEXT = 60;
     private static final double NOTICE_SECONDS = 2;
     private static final double MAX_STEP_SECONDS = 0.1;
     private static final double NANOS_PER_SECOND = 1e9;
@@ -41,6 +43,8 @@ public final class App {
     private Mode mode = Mode.LIBRARY;
     private final Deque<Menu> menus = new ArrayDeque<>();
     private Capture capture;
+    private Predicate<String> textEntry;
+    private final StringBuilder typed = new StringBuilder();
     private int slot = StateSlots.LAST_SESSION + 1;
     private Speed speed = Speed.NORMAL;
     private String notice = "";
@@ -119,12 +123,17 @@ public final class App {
     }
 
     void handle(Event event) {
-        if (capture != null && (event instanceof Event.Key || event instanceof Event.PadButton || event instanceof Event.Pointer)) {
+        if (isAnswer(event) && capture != null) {
             answerCapture(event);
+            return;
+        }
+        if (isAnswer(event) && textEntry != null) {
+            answerTextEntry(event);
             return;
         }
         boolean playing = mode == Mode.PLAYING;
         switch (event) {
+            case Event.Text ignored -> { }
             case Event.Quit ignored -> running = false;
             case Event.FocusLost ignored -> inputs.releaseAll();
             case Event.Key key -> {
@@ -247,7 +256,7 @@ public final class App {
         }
     }
 
-    private void announce(String message) {
+    void announce(String message) {
         notice = message;
         noticeSeconds = NOTICE_SECONDS;
     }
@@ -318,6 +327,57 @@ public final class App {
     /** Waits for the key or gamepad button that will play a console button. */
     void capture(int player, Bindings.Device device, Button button) {
         capture = new Capture(player, device, button);
+    }
+
+    /**
+     * Lets the user write a text, which goes to the listener when they press Enter. It says whether the text is
+     * accepted, and if not the user goes on writing.
+     */
+    void askText(Predicate<String> listener) {
+        textEntry = listener;
+        typed.setLength(0);
+        window.startTyping();
+    }
+
+    /** @return What the user has written so far. */
+    String typed() {
+        return typed.toString();
+    }
+
+    private void answerTextEntry(Event event) {
+        switch (event) {
+            case Event.Text text -> text.text().chars().filter(letter -> letter >= ' ' && letter <= '~')
+                    .limit(MAX_TEXT - typed.length()).forEach(letter -> typed.append((char) letter));
+            case Event.Key key when key.down() && key.scancode() == Controls.BACKSPACE_KEY ->
+                    typed.setLength(Math.max(0, typed.length() - 1));
+            case Event.Key key when key.down() && !key.repeat() && Controls.isConfirmKey(key.scancode()) -> {
+                if (textEntry.test(typed())) {
+                    stopTextEntry();
+                }
+            }
+            case Event.Key key when key.down() && Controls.isReservedKey(key.scancode()) -> leaveTextEntry();
+            case Event.PadButton pad when pad.down() -> leaveTextEntry();
+            case Event.Pointer pointer when pointer.pressed() -> leaveTextEntry();
+            default -> { }
+        }
+    }
+
+    /** @return Whether a menu that waits for the user must get the event, instead of the rest of the interface. */
+    private static boolean isAnswer(Event event) {
+        return event instanceof Event.Key || event instanceof Event.Text || event instanceof Event.PadButton
+                || event instanceof Event.Pointer;
+    }
+
+    private void leaveTextEntry() {
+        stopTextEntry();
+        closeMenu();
+    }
+
+    private void stopTextEntry() {
+        if (textEntry != null) {
+            textEntry = null;
+            window.stopTyping();
+        }
     }
 
     boolean isCapturing(int player, Bindings.Device device, Button button) {
@@ -403,6 +463,8 @@ public final class App {
     private void showLibrary() {
         mode = Mode.LIBRARY;
         capture = null;
+        stopTextEntry();
+        menus.clear();
         untilPreview = 0;
         window.setTitle(TITLE);
     }

@@ -9,6 +9,7 @@ import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.RomLoader;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Speaker;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.zip.CRC32;
 
 /**
@@ -27,6 +28,7 @@ final class GameSession {
     private final EmulationLoop loop;
     private final BatterySave save;
     private final StateSlots states;
+    private final CheatList cheats;
     private long framesPlayed;
     private final short[] samples = new short[Apu.SAMPLE_RATE / 10];
 
@@ -43,6 +45,8 @@ final class GameSession {
         this.save = insertBattery(rom, cartridge, speaker != null);
         this.states = new StateSlots(rom.path(), checksum(cartridge));
         this.nes = new Nes(cartridge);
+        this.cheats = new CheatList(rom.path());
+        nes.setCheats(speaker == null ? List.of() : cheats.inUse());
         this.speaker = speaker;
         this.loop = new EmulationLoop(nes, new Rewind(speaker == null ? 0 : REWIND_BYTES), this::finishFrame, error -> failure = String.valueOf(error.getMessage()));
         loop.start();
@@ -87,6 +91,18 @@ final class GameSession {
 
     StateSlots states() {
         return states;
+    }
+
+    CheatList cheats() {
+        return cheats;
+    }
+
+    /** Must be called after a change to {@link #cheats()}. */
+    void applyCheats() {
+        loop.withConsole(console -> {
+            console.setCheats(cheats.inUse());
+            return null;
+        });
     }
 
     void saveState(int slot) throws IOException {

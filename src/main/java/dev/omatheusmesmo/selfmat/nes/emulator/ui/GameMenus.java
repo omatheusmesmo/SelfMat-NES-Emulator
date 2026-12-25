@@ -6,6 +6,7 @@ import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Window;
 import java.io.IOException;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 
@@ -33,6 +34,7 @@ final class GameMenus {
                 .add("Resume", app::closeMenu)
                 .add("Save state", () -> app.openMenu(saveStates()))
                 .add("Load state", () -> app.openMenu(loadStates()))
+                .add("Cheats", this::cheatsState, () -> app.openMenu(cheats()))
                 .add("Controls", () -> app.openMenu(controls()))
                 .add("CRT screen", this::crtState, () -> settings.setCrt(!settings.crt()))
                 .add("Fullscreen", window::toggleFullscreen)
@@ -78,6 +80,74 @@ final class GameMenus {
             }
         }
         menu.add(slot == StateSlots.LAST_SESSION ? "Last session" : "Slot " + slot, state, picture, () -> action.accept(slot));
+    }
+
+    private String cheatsState() {
+        int inUse = app.session().cheats().inUse().size();
+        return inUse == 0 ? "" : inUse + " on";
+    }
+
+    private Menu cheats() {
+        Menu menu = new Menu("CHEATS");
+        CheatList cheats = app.session().cheats();
+        for (int i = 0; i < cheats.entries().size(); i++) {
+            int index = i;
+            menu.add(cheats.entries().get(i).name(), () -> cheats.entries().get(index).on() ? "On" : "Off",
+                    () -> changeCheats(() -> cheats.toggle(index)));
+        }
+        menu.add("Add a code", () -> app.openMenu(newCheat()));
+        if (!cheats.entries().isEmpty()) {
+            menu.add("Remove a code", () -> app.openMenu(removeCheat()));
+        }
+        return menu.add("Back", app::closeMenu);
+    }
+
+    private Menu newCheat() {
+        app.askText(text -> {
+            Optional<CheatList.Entry> cheat = CheatList.parse(text, true);
+            if (cheat.isEmpty()) {
+                app.announce("This is not a valid code");
+                return false;
+            }
+            changeCheats(() -> app.session().cheats().add(cheat.get()));
+            showCheats();
+            return true;
+        });
+        return new Menu("WRITE OR PASTE A CODE, AND A NAME IF YOU LIKE")
+                .add("Code", () -> app.typed().isEmpty() ? "SXIOPO or 0075:09" : app.typed() + "_", () -> { });
+    }
+
+    private Menu removeCheat() {
+        Menu menu = new Menu("REMOVE A CODE");
+        CheatList cheats = app.session().cheats();
+        for (int i = 0; i < cheats.entries().size(); i++) {
+            int index = i;
+            menu.add(cheats.entries().get(i).name(), () -> {
+                changeCheats(() -> cheats.remove(index));
+                showCheats();
+            });
+        }
+        return menu.add("Back", app::closeMenu);
+    }
+
+    /** Replaces the list of cheats, below the menu on screen, with an updated one. */
+    private void showCheats() {
+        app.closeMenu();
+        app.closeMenu();
+        app.openMenu(cheats());
+    }
+
+    private void changeCheats(CheatChange change) {
+        try {
+            change.apply();
+        } catch (IOException e) {
+            app.announce("The cheats could not be saved");
+        }
+        app.session().applyCheats();
+    }
+
+    private interface CheatChange {
+        void apply() throws IOException;
     }
 
     private Menu controls() {

@@ -46,6 +46,8 @@ The first gamepad to connect belongs to player 1 and the next one to player 2, a
 
 **Save states** keep a moment of any game. The pause menu shows a picture of each of the five slots, and F5 and F8 save and load the last one used. A game that is closed can be continued from *Last session*. The files are next to the ROM.
 
+**Cheats** are in the pause menu too. They take Game Genie codes (`SXIOPO`) and raw ones, which are an address and a value (`0075:09`), with the expected value in the middle if there is one (`94A7?03:02`). A name may follow the code, and the list is kept in a `.cheats` text file next to the ROM.
+
 Every button can be changed for each player under *Controls* in the pause menu.
 
 | Keyboard | Anywhere |

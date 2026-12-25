@@ -29,6 +29,7 @@ public final class Window implements AutoCloseable {
     private static final int FOCUS_LOST = 0x20F;
     private static final int KEY_DOWN = 0x300;
     private static final int KEY_UP = 0x301;
+    private static final int TEXT_INPUT = 0x303;
     private static final int MOUSE_MOTION = 0x400;
     private static final int MOUSE_BUTTON_DOWN = 0x401;
     private static final int MOUSE_WHEEL = 0x403;
@@ -39,6 +40,9 @@ public final class Window implements AutoCloseable {
     private static final int GAMEPAD_ADDED = 0x653;
     private static final int GAMEPAD_REMOVED = 0x654;
     private static final int DROP_FILE = 0x1000;
+
+    /** Control, or Command on a Mac, on either side of the keyboard. */
+    private static final int PASTE_MODIFIERS = 0x0CC0;
 
     private static final int WINDOW_WIDTH = 1280;
     private static final int WINDOW_HEIGHT = 800;
@@ -52,6 +56,7 @@ public final class Window implements AutoCloseable {
     private final Canvas canvas;
     private final Gamepads gamepads = new Gamepads();
     private boolean fullscreen;
+    private boolean typing;
 
     public Window(String title) {
         Sdl.init(Sdl.INIT_VIDEO | Sdl.INIT_GAMEPAD);
@@ -86,6 +91,22 @@ public final class Window implements AutoCloseable {
         if (!Sdl.isNull(surface)) {
             Sdl.setWindowIcon(handle, surface);
         }
+    }
+
+    /** Reports text from now on, next to the keys that write it. */
+    public void startTyping() {
+        typing = true;
+        Sdl.startTextInput(handle);
+    }
+
+    public void stopTyping() {
+        typing = false;
+        Sdl.stopTextInput(handle);
+    }
+
+    private boolean isPaste() {
+        boolean modified = (event.get(JAVA_SHORT, 32) & PASTE_MODIFIERS) != 0;
+        return typing && modified && event.get(JAVA_INT, 28) == 'v' && event.get(JAVA_BOOLEAN, 36);
     }
 
     /** @return The name of a key in the current keyboard layout, or its number when it has none. */
@@ -138,7 +159,8 @@ public final class Window implements AutoCloseable {
         return switch (type) {
             case QUIT -> new Event.Quit();
             case FOCUS_LOST -> new Event.FocusLost();
-            case KEY_DOWN, KEY_UP ->
+            case TEXT_INPUT -> new Event.Text(Sdl.string(event.get(ADDRESS, 24)));
+            case KEY_DOWN, KEY_UP -> isPaste() ? new Event.Text(Sdl.getClipboardText()) :
                     new Event.Key(event.get(JAVA_INT, 24), event.get(JAVA_BOOLEAN, 36), event.get(JAVA_BOOLEAN, 37));
             case MOUSE_MOTION -> pointer(false);
             case MOUSE_BUTTON_DOWN -> pointer(true);
