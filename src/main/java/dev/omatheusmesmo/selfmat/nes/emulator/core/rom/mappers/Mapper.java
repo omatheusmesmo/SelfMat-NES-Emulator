@@ -259,6 +259,13 @@ public abstract class Mapper {
         // Override in specific mappers if needed
     }
 
+    /**
+     * @return The memory that a battery can preserve, shared with the mapper, or empty when the board has none.
+     */
+    public byte[] saveMemory() {
+        return prgRamData == null ? new byte[0] : prgRamData;
+    }
+
     // --- Basic Getters ---
 
     public int getMapperNumber() {

@@ -4,6 +4,7 @@ import dev.omatheusmesmo.selfmat.nes.emulator.core.Nes;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Apu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Button;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.ICartridge;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.RomLoader;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Speaker;
 
@@ -15,11 +16,13 @@ import java.io.IOException;
 final class GameSession {
 
     private static final int GLOW_SAMPLE_STEP = 61;
+    private static final int FRAMES_BETWEEN_SAVES = 300;
 
     private final RomEntry rom;
     private final Nes nes;
     private final Speaker speaker;
     private final EmulationLoop loop;
+    private final BatterySave save;
     private final short[] samples = new short[Apu.SAMPLE_RATE / 10];
 
     private final int[] picture = new int[Ppu.SCREEN_WIDTH * Ppu.SCREEN_HEIGHT];
@@ -27,11 +30,13 @@ final class GameSession {
     private volatile String failure;
 
     /**
-     * @param speaker Where the sound goes, or null to run silently.
+     * @param speaker Where the sound goes, or null for a silent preview, which never changes the saved game.
      */
     GameSession(RomEntry rom, Speaker speaker) throws IOException {
         this.rom = rom;
-        this.nes = new Nes(new RomLoader().loadRom(rom.path().toString()));
+        ICartridge cartridge = new RomLoader().loadRom(rom.path().toString());
+        this.save = insertBattery(rom, cartridge, speaker != null);
+        this.nes = new Nes(cartridge);
         this.speaker = speaker;
         this.loop = new EmulationLoop(nes, this::finishFrame, error -> failure = String.valueOf(error.getMessage()));
         loop.start();
@@ -68,6 +73,10 @@ final class GameSession {
 
     void stop() {
         loop.stop();
+        if (save != null) {
+            save.store();
+            save.close();
+        }
         if (speaker != null) {
             speaker.silence();
         }
@@ -108,7 +117,22 @@ final class GameSession {
         return (int) (red / total) << 16 | (int) (green / total) << 8 | (int) (blue / total);
     }
 
+    private static BatterySave insertBattery(RomEntry rom, ICartridge cartridge, boolean writable) throws IOException {
+        byte[] memory = cartridge.getMapper().saveMemory();
+        if (!rom.battery() || memory.length == 0) {
+            return null;
+        }
+        if (writable) {
+            return new BatterySave(rom.path(), memory);
+        }
+        BatterySave.load(rom.path(), memory);
+        return null;
+    }
+
     private void finishFrame(Nes console) {
+        if (save != null && console.ppu().frameCount() % FRAMES_BETWEEN_SAVES == 0) {
+            save.store();
+        }
         synchronized (this) {
             System.arraycopy(console.ppu().frameBuffer(), 0, picture, 0, picture.length);
             pictureIsNew = true;
