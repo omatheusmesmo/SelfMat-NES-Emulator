@@ -42,6 +42,8 @@ public final class CpuConstants {
     public static final int INTERRUPT_VECTOR_LOW = 0xFFFE;
     /** Initial value for the Stack Pointer on reset (0xFD). */
     public static final int INITIAL_STACK_POINTER = 0xFD;
+    /** The program counter and the flags. */
+    public static final int BYTES_PUSHED_BY_INTERRUPT = 3;
     /** Memory address where the stack page starts (Page 1). */
     public static final int STACK_PAGE_START = 0x0100;
 

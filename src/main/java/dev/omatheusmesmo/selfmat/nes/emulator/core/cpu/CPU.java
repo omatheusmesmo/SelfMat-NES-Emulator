@@ -88,15 +88,12 @@ public class CPU {
     // --- Control Methods ---
 
     /**
-     * Resets the CPU to its initial state.
-     * Fetches the starting Program Counter from the Reset Vector (0xFFFC).
+     * What the reset line does, at power-on and when the button is pressed: the CPU goes through the steps of an
+     * interrupt, but it cannot write what it pushes, and jumps to the reset vector. The other registers survive.
      */
     public void reset() {
-        accumulator = INITIAL_VALUE;
-        indexX = INITIAL_VALUE;
-        indexY = INITIAL_VALUE;
-        stackPointer = INITIAL_STACK_POINTER;
-        statusRegister = INTERRUPT_DISABLE | UNUSED_FLAG;
+        stackPointer = stackPointer - BYTES_PUSHED_BY_INTERRUPT & BYTE_MASK;
+        statusRegister |= INTERRUPT_DISABLE | UNUSED_FLAG;
         interruptDetected = false;
         enteringInterrupt = false;
         suspended = false;

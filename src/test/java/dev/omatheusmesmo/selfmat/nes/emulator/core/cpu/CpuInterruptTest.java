@@ -98,7 +98,7 @@ class CpuInterruptTest {
 
         assertEquals(0x0602, h.cpu.programCounter);
         assertEquals(0x42, h.cpu.accumulator);
-        assertEquals(INITIAL_STACK_POINTER, h.cpu.stackPointer);
+        assertEquals(INITIAL_STACK_POINTER - BYTES_PUSHED_BY_INTERRUPT, h.cpu.stackPointer);
     }
 
     @Test
