@@ -3,15 +3,20 @@ package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.Nes;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Apu;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Channel;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Button;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Controller;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.ICartridge;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.RomLoader;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Speaker;
+import dev.omatheusmesmo.selfmat.nes.emulator.ui.sound.SoundEffects;
+import dev.omatheusmesmo.selfmat.nes.emulator.ui.sound.SoundProfile;
 
 import java.io.IOException;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.zip.CRC32;
 
 /**
@@ -33,6 +38,10 @@ final class GameSession {
     private final CheatList cheats;
     private long framesPlayed;
     private final short[] samples = new short[Apu.SAMPLE_RATE / 10];
+    private final short[] pulseDifference = new short[samples.length];
+    private final short[] stereo = new short[2 * samples.length];
+    private final SoundEffects effects = new SoundEffects();
+    private final Set<Channel> muted = EnumSet.noneOf(Channel.class);
 
     private final int[] picture = new int[Ppu.SCREEN_WIDTH * Ppu.SCREEN_HEIGHT];
     private boolean pictureIsNew;
@@ -116,6 +125,24 @@ final class GameSession {
     void applyCheats() {
         loop.withConsole(console -> {
             console.setCheats(cheats.inUse());
+            return null;
+        });
+    }
+
+    void setSound(SoundProfile profile) {
+        effects.setProfile(profile);
+    }
+
+    boolean isMuted(Channel channel) {
+        return muted.contains(channel);
+    }
+
+    void toggle(Channel channel) {
+        if (!muted.remove(channel)) {
+            muted.add(channel);
+        }
+        loop.withConsole(console -> {
+            console.apu().setMuted(muted);
             return null;
         });
     }
@@ -248,13 +275,15 @@ final class GameSession {
             save.store();
         }
         show(console.ppu().frameBuffer());
-        int count = console.apu().drainSamples(samples);
-        if (speaker != null) {
-            switch (loop.speed()) {
-                case NORMAL -> speaker.play(samples, count);
-                case FAST -> speaker.play(samples, speedUp(samples, count, Speed.FAST_FACTOR));
-                case REWIND -> { }
-            }
+        int count = console.apu().drainSamples(samples, pulseDifference);
+        if (speaker == null || loop.speed() == Speed.REWIND) {
+            return;
         }
+        if (loop.speed() == Speed.FAST) {
+            speedUp(pulseDifference, count, Speed.FAST_FACTOR);
+            count = speedUp(samples, count, Speed.FAST_FACTOR);
+        }
+        effects.process(samples, pulseDifference, count, stereo);
+        speaker.play(stereo, count);
     }
 }

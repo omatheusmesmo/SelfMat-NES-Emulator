@@ -2,6 +2,7 @@ package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.VideoFilter;
+import dev.omatheusmesmo.selfmat.nes.emulator.ui.sound.SoundProfile;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -19,6 +20,9 @@ final class Settings {
 
     private static final String FOLDER = "library.folder";
     private static final String REGION = "region.";
+    private static final String TONE = "sound.tone";
+    private static final String STEREO = "sound.stereo";
+    private static final String ECHO = "sound.echo";
     private static final String VOLUME = "sound.volume";
     private static final String MUTED = "sound.muted";
     private static final int MAX_VOLUME = 100;
@@ -109,6 +113,17 @@ final class Settings {
 
     void setRegion(Path rom, Region region) {
         set(REGION + rom.getFileName(), region.name());
+    }
+
+    SoundProfile sound() {
+        SoundProfile original = SoundProfile.ORIGINAL;
+        return new SoundProfile(choice(TONE, original.tone()), choice(STEREO, original.stereo()), choice(ECHO, original.echo()));
+    }
+
+    void setSound(SoundProfile profile) {
+        set(TONE, profile.tone().name());
+        set(STEREO, profile.stereo().name());
+        set(ECHO, profile.echo().name());
     }
 
     boolean muted() {

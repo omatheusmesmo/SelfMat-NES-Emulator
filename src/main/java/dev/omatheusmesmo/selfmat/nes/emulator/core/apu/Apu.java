@@ -3,6 +3,7 @@ package dev.omatheusmesmo.selfmat.nes.emulator.core.apu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
 
+import java.util.Set;
 import java.util.function.IntUnaryOperator;
 
 /**
@@ -44,6 +45,7 @@ public final class Apu {
     private final Mixer mixer = new Mixer();
     private final SampleBuffer samples;
 
+    private int mutedChannels;
     private boolean oddCycle;
     private int frameCycle = CYCLES_BEFORE_FIRST_INSTRUCTION;
     private boolean fiveStepMode;
@@ -82,8 +84,26 @@ public final class Apu {
             pulse2.clockTimer();
         }
         oddCycle = !oddCycle;
-        samples.add(mixer.level(pulse1.output(), pulse2.output(), triangle.output(), noise.output(), dmc.output())
-                + cartridgeLevel);
+        int firstPulse = heard(Channel.PULSE_1, pulse1.output());
+        int secondPulse = heard(Channel.PULSE_2, pulse2.output());
+        double level = mixer.level(firstPulse, secondPulse, heard(Channel.TRIANGLE, triangle.output()),
+                heard(Channel.NOISE, noise.output()), heard(Channel.SAMPLES, dmc.output()));
+        samples.add(isMuted(Channel.CARTRIDGE) ? level : level + cartridgeLevel, Mixer.pulseDifference(firstPulse, secondPulse));
+    }
+
+    /**
+     * Chooses which sources reach the audio. The game cannot notice: a muted channel goes on working.
+     */
+    public void setMuted(Set<Channel> channels) {
+        mutedChannels = channels.stream().mapToInt(Channel::mask).sum();
+    }
+
+    private boolean isMuted(Channel channel) {
+        return (mutedChannels & channel.mask()) != 0;
+    }
+
+    private int heard(Channel channel, int output) {
+        return isMuted(channel) ? 0 : output;
     }
 
     /**
@@ -150,6 +170,14 @@ public final class Apu {
      */
     public int drainSamples(short[] target) {
         return samples.drain(target);
+    }
+
+    /**
+     * Like {@link #drainSamples(short[])}, and also takes how much louder the first pulse channel was than the second
+     * one, for those who want to place them apart.
+     */
+    public int drainSamples(short[] target, short[] pulseDifference) {
+        return samples.drain(target, pulseDifference);
     }
 
     private void writeChannel(int channel, int register, int value) {

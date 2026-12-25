@@ -4,6 +4,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.EnumSet;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -124,6 +126,45 @@ class ApuTest {
 
         assertTrue(loudness(audio) > 500);
         assertTrue(frequency(audio) > 1000);
+    }
+
+    @Test
+    @DisplayName("a muted channel is not heard, and the game cannot tell")
+    void mutedChannel() {
+        write(STATUS, 0x08);
+        write(0x0C, 0x3F);
+        write(0x0E, 0x04);
+        write(0x0F, 0);
+        apu.setMuted(EnumSet.of(Channel.NOISE));
+
+        assertEquals(0, loudness(record()), 1);
+        assertEquals(0x08, status());
+
+        apu.setMuted(EnumSet.of(Channel.TRIANGLE));
+        assertTrue(loudness(record()) > 500);
+    }
+
+    @Test
+    @DisplayName("the difference between the pulses tells which one plays")
+    void pulseDifference() {
+        short[] sound = new short[Apu.SAMPLE_RATE / 10];
+        short[] difference = new short[sound.length];
+        for (int pulse = 0; pulse < 2; pulse++) {
+            write(STATUS, 1 << pulse);
+            write(4 * pulse, 0xBF);
+            write(4 * pulse + 2, 0xFD);
+            write(4 * pulse + 3, 0);
+            clock(CPU_CYCLES_PER_CHUNK);
+            apu.drainSamples(sound, difference);
+            clock(CPU_CYCLES_PER_CHUNK);
+            int count = apu.drainSamples(sound, difference);
+
+            double agreement = 0;
+            for (int i = 0; i < count; i++) {
+                agreement += (double) sound[i] * difference[i];
+            }
+            assertEquals(pulse == 0 ? 1 : -1, Math.signum(agreement), "pulse " + pulse);
+        }
     }
 
     @Test

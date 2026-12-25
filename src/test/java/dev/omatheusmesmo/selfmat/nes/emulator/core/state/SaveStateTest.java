@@ -37,7 +37,9 @@ class SaveStateTest {
 
     /** Outputs that the next frame replaces, inputs from outside, contents of the ROM, and tables that consoles share. */
     private static final Set<String> NOT_STATE = Set.of(
-            "Ppu.frameBuffer", "SampleBuffer.samples", "SampleBuffer.count", "Controller.pressed",
+            "Ppu.frameBuffer", "SampleBuffer.samples", "SampleBuffer.count",
+            "SampleBuffer.differences", "SampleBuffer.differenceSum", "SampleBuffer.differenceInput",
+            "SampleBuffer.differenceOutput", "Apu.mutedChannels", "Controller.pressed",
             "Controller.turbo", "Controller.turboDown", "Mapper.prgRomData",
             "NoiseChannel.periods", "DmcChannel.periods");
 

@@ -6,6 +6,7 @@ import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Event;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Speaker;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Window;
+import dev.omatheusmesmo.selfmat.nes.emulator.ui.sound.SoundProfile;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -256,6 +257,11 @@ public final class App {
         settings.setVolume(settings.volume() + steps * VOLUME_STEP);
         settings.setMuted(false);
         applyVolume();
+    }
+
+    void changeSound(SoundProfile profile) {
+        settings.setSound(profile);
+        session.setSound(profile);
     }
 
     private void applyVolume() {
@@ -518,6 +524,7 @@ public final class App {
             failure = null;
             startSession(rom, speaker);
             if (session != null) {
+                session.setSound(settings.sound());
                 mode = Mode.PLAYING;
                 menus.clear();
                 inputs.releaseAll();
