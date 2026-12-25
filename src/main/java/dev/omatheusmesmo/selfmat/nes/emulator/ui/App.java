@@ -112,6 +112,8 @@ public final class App {
     }
 
     private void loop() {
+        frame(0);
+        window.listenToGamepads();
         long previous = System.nanoTime();
         while (running) {
             long now = System.nanoTime();
