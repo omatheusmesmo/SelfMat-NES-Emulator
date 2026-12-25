@@ -17,6 +17,10 @@ public sealed interface Event {
     record Key(int scancode, boolean down, boolean repeat) implements Event {
     }
 
+    /** Text typed or pasted between {@link Window#startTyping()} and {@link Window#stopTyping()}. */
+    record Text(String text) implements Event {
+    }
+
     record PadConnected(int pad) implements Event {
     }
 

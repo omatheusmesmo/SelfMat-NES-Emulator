@@ -392,7 +392,8 @@ final class Stage {
     }
 
     private void drawOption(Menu.Option option, float x, float y, float chosen, float alpha) {
-        String state = canvas.fit(Font.LABEL, option.state().get(), MENU_WIDTH / 2);
+        float labelSpace = Math.min(canvas.textWidth(Font.STRONG, option.label()), MENU_WIDTH * 0.7f);
+        String state = canvas.fit(Font.LABEL, option.state().get(), MENU_WIDTH - labelSpace - 60);
         float stateWidth = canvas.textWidth(Font.LABEL, state);
         String label = canvas.fit(Font.STRONG, option.label(), MENU_WIDTH - stateWidth - 60);
         canvas.text(Font.STRONG, label, x + 22, y + (MENU_ROW_HEIGHT - canvas.lineHeight(Font.STRONG)) / 2,

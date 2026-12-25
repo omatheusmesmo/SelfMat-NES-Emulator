@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.memory;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Apu;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.cheat.CheatDevice;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Controller;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.PpuBus;
@@ -51,6 +52,7 @@ public class Bus {
     private final Controller controller2;
 
     private int stallCycles;
+    private CheatDevice cheats;
 
     /**
      * Creates a bus with its own freshly powered-on devices, for uses that only need the CPU side of the machine.
@@ -100,7 +102,11 @@ public class Bus {
      */
     public byte read(int address) {
         address &= ADDRESS_MASK_16BIT; // Ensure 16-bit address
+        byte value = readDevice(address);
+        return cheats == null ? value : cheats.read(address, value);
+    }
 
+    private byte readDevice(int address) {
         // Use a switch on the high bits of the address for block routing
         // This is a common way to simplify memory mapping logic.
         // The cases are based on 4KB blocks (0x1000) for finer grain.
@@ -171,6 +177,11 @@ public class Bus {
                 cartridge.cpuWrite(address, data);
                 break;
         }
+    }
+
+    /** @param cheats What changes the values that the CPU reads, or null for nothing. */
+    public void setCheats(CheatDevice cheats) {
+        this.cheats = cheats;
     }
 
     public void sync(StateStream state) {

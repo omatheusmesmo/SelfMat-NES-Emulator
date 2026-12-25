@@ -53,6 +53,10 @@ final class Sdl {
             function("SDL_CreateSurfaceFrom", ADDRESS, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS, JAVA_INT);
     private static final MethodHandle SET_WINDOW_ICON = function("SDL_SetWindowIcon", JAVA_BOOLEAN, ADDRESS, ADDRESS);
     private static final MethodHandle POLL_EVENT = function("SDL_PollEvent", JAVA_BOOLEAN, ADDRESS);
+    private static final MethodHandle START_TEXT_INPUT = function("SDL_StartTextInput", JAVA_BOOLEAN, ADDRESS);
+    private static final MethodHandle STOP_TEXT_INPUT = function("SDL_StopTextInput", JAVA_BOOLEAN, ADDRESS);
+    private static final MethodHandle GET_CLIPBOARD_TEXT = function("SDL_GetClipboardText", ADDRESS);
+    private static final MethodHandle FREE = procedure("SDL_free", ADDRESS);
     private static final MethodHandle GET_SCANCODE_NAME = function("SDL_GetScancodeName", ADDRESS, JAVA_INT);
     private static final MethodHandle CREATE_RENDERER = function("SDL_CreateRenderer", ADDRESS, ADDRESS, ADDRESS);
     private static final MethodHandle SET_RENDER_VSYNC = function("SDL_SetRenderVSync", JAVA_BOOLEAN, ADDRESS, JAVA_INT);
@@ -185,6 +189,24 @@ final class Sdl {
 
     static void renderPresent(MemorySegment renderer) {
         call(() -> (boolean) RENDER_PRESENT.invokeExact(renderer));
+    }
+
+    static void startTextInput(MemorySegment window) {
+        call(() -> (boolean) START_TEXT_INPUT.invokeExact(window));
+    }
+
+    static void stopTextInput(MemorySegment window) {
+        call(() -> (boolean) STOP_TEXT_INPUT.invokeExact(window));
+    }
+
+    static String getClipboardText() {
+        MemorySegment text = call(() -> (MemorySegment) GET_CLIPBOARD_TEXT.invokeExact());
+        String copy = string(text);
+        call(() -> {
+            FREE.invokeExact(text);
+            return null;
+        });
+        return copy;
     }
 
     static String getScancodeName(int scancode) {

@@ -9,6 +9,10 @@ import java.util.Optional;
  */
 final class Controls {
 
+    static final int BACKSPACE_KEY = 0x2A;
+
+    private static final int ENTER_KEY = 0x28;
+    private static final int KEYPAD_ENTER_KEY = 0x58;
     private static final int REWIND_KEY = 0x15;
     private static final int FAST_KEY = 0x2B;
     private static final int MENU_KEY = 0x29;
@@ -23,7 +27,7 @@ final class Controls {
             Map.entry(0x4E, Command.PAGE_DOWN),
             Map.entry(0x4A, Command.FIRST),
             Map.entry(0x4D, Command.LAST),
-            Map.entry(0x28, Command.CONFIRM),
+            Map.entry(ENTER_KEY, Command.CONFIRM),
             Map.entry(0x2C, Command.CONFIRM),
             Map.entry(0x1B, Command.CONFIRM),
             Map.entry(0x12, Command.CHOOSE_FOLDER));
@@ -64,6 +68,10 @@ final class Controls {
             return Speed.REWIND;
         }
         return inputs.isHeld(FAST_KEY, PadCode.RIGHT_TRIGGER) ? Speed.FAST : Speed.NORMAL;
+    }
+
+    static boolean isConfirmKey(int scancode) {
+        return scancode == ENTER_KEY || scancode == KEYPAD_ENTER_KEY;
     }
 
     /** @return Whether the key always controls the interface, so it cannot play. */

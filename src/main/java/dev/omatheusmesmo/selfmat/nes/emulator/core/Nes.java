@@ -1,6 +1,8 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Apu;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.cheat.Cheat;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.cheat.CheatDevice;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.cpu.CPU;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Controller;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.memory.Bus;
@@ -9,6 +11,8 @@ import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.PpuBus;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.ICartridge;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.Mapper;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
+
+import java.util.List;
 
 /**
  * The console: owns the components and the master clock that keeps them in step.
@@ -141,6 +145,11 @@ public final class Nes {
     /** @return The system bus. */
     public Bus bus() {
         return bus;
+    }
+
+    /** Uses these cheats from now on, instead of the previous ones. */
+    public void setCheats(List<Cheat> cheats) {
+        bus.setCheats(cheats.isEmpty() ? null : new CheatDevice(cheats));
     }
 
     /**
