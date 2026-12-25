@@ -31,6 +31,8 @@ The path is optional and can be a folder or a single `.nes` file. Files and fold
 
 The library plays the selected game silently as its own preview. Press Enter to play it with sound.
 
+ROMs can stay in their zip archives, one game in each.
+
 Games with a battery keep their progress in a `.sav` file next to the ROM. It holds the raw memory of the cartridge, so saves can be exchanged with other emulators.
 
 | Player 1 | Player 2 | Gamepad | In the game |

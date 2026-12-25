@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.RomFile;
+
 import java.io.IOException;
 import java.nio.file.FileVisitOption;
 import java.nio.file.FileVisitResult;
@@ -10,7 +12,6 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 
@@ -71,7 +72,7 @@ final class RomLibrary {
             Files.walkFileTree(folder, Set.of(FileVisitOption.FOLLOW_LINKS), MAX_DEPTH, new SimpleFileVisitor<>() {
                 @Override
                 public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) {
-                    if (attributes.isRegularFile() && isRom(file)) {
+                    if (attributes.isRegularFile() && RomFile.isCandidate(file)) {
                         RomEntry.read(file).ifPresent(found::add);
                     }
                     return FileVisitResult.CONTINUE;
@@ -92,9 +93,5 @@ final class RomLibrary {
         }
         found.sort(Comparator.comparing(RomEntry::title, String.CASE_INSENSITIVE_ORDER).thenComparing(RomEntry::path));
         return List.copyOf(found);
-    }
-
-    private static boolean isRom(Path path) {
-        return path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".nes");
     }
 }

@@ -2,10 +2,10 @@ package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.MapperManager;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.NESFileHeader;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.RomFile;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,7 +30,7 @@ record RomEntry(Path path, String title, int mapper, int prgKilobytes, int chrKi
      * @return The entry, or empty when the file is not a readable iNES image.
      */
     static Optional<RomEntry> read(Path path) {
-        try (InputStream input = Files.newInputStream(path)) {
+        try (InputStream input = RomFile.open(path)) {
             List<Byte> bytes = new ArrayList<>(HEADER_BYTES);
             for (byte value : input.readNBytes(HEADER_BYTES)) {
                 bytes.add(value);
@@ -61,7 +61,7 @@ record RomEntry(Path path, String title, int mapper, int prgKilobytes, int chrKi
      * Turns a file name into a title, without the extension and the region and dump tags in brackets.
      */
     static String titleOf(Path path) {
-        String name = path.getFileName().toString().replaceFirst("(?i)\\.nes$", "");
+        String name = path.getFileName().toString().replaceFirst("(?i)\\.(nes|zip)$", "");
         String title = name.replaceAll("[(\\[][^)\\]]*[)\\]]", " ").replace('_', ' ').replaceAll("\\s+", " ").strip();
         return title.isEmpty() ? name : title;
     }

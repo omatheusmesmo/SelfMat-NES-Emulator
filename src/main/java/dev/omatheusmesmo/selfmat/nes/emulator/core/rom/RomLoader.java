@@ -2,8 +2,9 @@ package dev.omatheusmesmo.selfmat.nes.emulator.core.rom;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.Mapper;
 
-import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -16,13 +17,13 @@ public class RomLoader {
     /**
      * Loads a NES ROM from the specified file path.
      *
-     * @param filePath The path to the .nes file.
+     * @param filePath The path to the .nes file, or to a zip archive with one.
      * @return A fully loaded ICartridge object.
      * @throws IOException If there's an error reading the file.
      * @throws IllegalArgumentException If the NES file header is invalid or data is incomplete.
      */
     public ICartridge loadRom(String filePath) throws IOException {
-        try (FileInputStream fis = new FileInputStream(filePath)) {
+        try (InputStream fis = RomFile.open(Path.of(filePath))) {
             // Read header (first 16 bytes)
             List<Byte> header = new ArrayList<>();
             for (int i = 0; i < 16; i++) {
