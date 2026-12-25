@@ -18,8 +18,11 @@ import java.util.Optional;
 record RomEntry(Path path, String title, int mapper, int prgKilobytes, int chrKilobytes, boolean battery) {
 
     private static final int HEADER_BYTES = 16;
-    private static final Map<Integer, String> BOARDS = Map.of(
-            0, "NROM", 1, "MMC1", 2, "UxROM", 3, "CNROM", 4, "MMC3", 7, "AxROM", 11, "Color Dreams", 34, "BNROM", 66, "GxROM");
+    private static final Map<Integer, String> BOARDS = Map.ofEntries(
+            Map.entry(0, "NROM"), Map.entry(1, "MMC1"), Map.entry(2, "UxROM"), Map.entry(3, "CNROM"),
+            Map.entry(4, "MMC3"), Map.entry(7, "AxROM"), Map.entry(9, "MMC2"), Map.entry(10, "MMC4"),
+            Map.entry(11, "Color Dreams"), Map.entry(34, "BNROM"), Map.entry(66, "GxROM"), Map.entry(71, "Camerica"),
+            Map.entry(118, "TxSROM"), Map.entry(119, "TQROM"), Map.entry(206, "DxROM"));
 
     /**
      * @return The entry, or empty when the file is not a readable iNES image.
