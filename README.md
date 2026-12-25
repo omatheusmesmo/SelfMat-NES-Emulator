@@ -3,18 +3,29 @@
 ![Java](https://img.shields.io/badge/Java-25-blue)
 ![License](https://img.shields.io/badge/License-Apache%202.0-green)
 
+A **Nintendo Entertainment System emulator** written in Java, with an interface of its own drawn on the GPU. It runs on the JVM or as a native executable.
+
 ![The library, with the selected game running as its own preview](docs/library.png)
 
-## 🎮 Project Overview
+| | |
+|---|---|
+| ![A game running with the television filter](docs/gameplay.png) | ![Save states, each with a picture of its moment](docs/save-states.png) |
+| *Playing with the television filter* | *Save states with a picture of each moment* |
+| ![The menu that changes the keys](docs/controls.png) | ![A European demo running at 50 pictures per second](docs/pal.png) |
+| *Keys and buttons for each player* | *A European demo at its own 50 pictures per second* |
 
-This project is a **Nintendo Entertainment System (NES) emulator** developed in Java. The goal is to replicate the functionality of the NES hardware in software, allowing classic games to run on modern platforms. The emulator implements key components of the NES, including:
+## ✨ Highlights
 
-- **CPU (6502)**: Simulation of the NES's main processor.
-- **PPU (Picture Processing Unit)**: Rendering of graphics and sprites.
-- **APU (Audio Processing Unit)**: Audio generation.
-- **Mappers**: Address translation to support different game cartridges.
+- **Library** that plays the selected game as its own preview, from folders, `.nes` files and zip archives.
+- **Two players** with keyboard or controllers that connect at any time, remapping and turbo.
+- **Save states** with pictures, a last session to continue from, and battery saves shared with other emulators.
+- **Rewind** and fast forward.
+- **Cheats** in Game Genie and raw formats.
+- **Seven video filters**: televisions, arcade monitor, scanlines, handheld LCD, smooth upscaling and sharp pixels.
+- **American, Japanese and European** games, each at the speed of its console.
+- **Accurate where it matters**: checked against the `nestest` log and public test ROMs for the processor, the picture and the sound.
 
-In addition to being a tribute to classic video games, this project demonstrates how fundamental Computer Science concepts can be applied to build complex and functional systems.
+No games are included. Use dumps of cartridges that you own, or the many homebrew games that their authors give away, like the ones in these pictures.
 
 ---
 
@@ -35,6 +46,8 @@ ROMs can stay in their zip archives, one game in each.
 
 Games with a battery keep their progress in a `.sav` file next to the ROM. It holds the raw memory of the cartridge, so saves can be exchanged with other emulators.
 
+### Controls
+
 | Player 1 | Player 2 | Gamepad | In the game |
 |---|---|---|---|
 | Arrows | W A S D | D-pad or left stick | D-pad |
@@ -47,14 +60,6 @@ Games with a battery keep their progress in a `.sav` file next to the ROM. It ho
 
 The first gamepad to connect belongs to player 1 and the next one to player 2, and both can come and go while a game runs. If one is unplugged the game pauses. Controllers that SDL does not recognize get a generic layout.
 
-**Video filters** decide how the picture is drawn: a television, one with an old composite cable, an arcade monitor, scanlines, a handheld LCD, smooth shapes (upscaling that redraws the edges, in the style of xBR) or sharp pixels. The *Screen* menu also changes the shape of the picture and can give every row of the picture the same height, so that no row looks thicker than another.
-
-![The same picture with six of the filters](docs/filters.png)
-
-**Save states** keep a moment of any game. The pause menu shows a picture of each of the five slots, and F5 and F8 save and load the last one used. A game that is closed can be continued from *Last session*. The files are next to the ROM.
-
-**Cheats** are in the pause menu too. They take Game Genie codes (`SXIOPO`) and raw ones, which are an address and a value (`0075:09`), with the expected value in the middle if there is one (`94A7?03:02`). A name may follow the code, and the list is kept in a `.cheats` text file next to the ROM.
-
 Every button can be changed for each player, and turbo given to the keyboard, under *Controls* in the pause menu.
 
 | Keyboard | Anywhere |
@@ -65,6 +70,16 @@ Every button can be changed for each player, and turbo given to the keyboard, un
 | F12 | Screenshot, saved in the pictures folder |
 | F11 | Fullscreen |
 | O | Choose a folder (library only) |
+
+### Pictures, saves and cheats
+
+**Video filters** decide how the picture is drawn: a television, one with an old composite cable, an arcade monitor, scanlines, a handheld LCD, smooth shapes (upscaling that redraws the edges, in the style of xBR) or sharp pixels. The *Screen* menu also changes the shape of the picture and can give every row of the picture the same height, so that no row looks thicker than another.
+
+![The same picture with six of the filters](docs/filters.png)
+
+**Save states** keep a moment of any game. The pause menu shows a picture of each of the five slots, and F5 and F8 save and load the last one used. A game that is closed can be continued from *Last session*. The files are next to the ROM.
+
+**Cheats** are in the pause menu too. They take Game Genie codes (`SXIOPO`) and raw ones, which are an address and a value (`0075:09`), with the expected value in the middle if there is one (`94A7?03:02`). A name may follow the code, and the list is kept in a `.cheats` text file next to the ROM.
 
 ### Native executable
 
@@ -111,6 +126,8 @@ The font atlas and the compiled shaders are committed under `src/main/resources/
 
 ## 🎓 Emulation and Computer Science
 
+In addition to being a tribute to classic video games, this project demonstrates how fundamental Computer Science concepts can be applied to build complex and functional systems.
+
 Developing an NES emulator in Java is a challenging task that requires mastering fundamental Computer Science concepts. This project highlights the importance of understanding and applying key areas such as:
 
 ### 1. **Computer Architecture**
@@ -142,6 +159,8 @@ Developing an NES emulator in Java is a challenging task that requires mastering
 - **Language**: Java 25 (LTS)
 - **Tools**: Maven (dependency management), Git (version control)
 - **Libraries**: SDL3, through the Foreign Function & Memory API of Java
+- **Shaders**: GLSL, compiled to SPIR-V
+- **Native executable**: GraalVM Native Image
 
 ---
 
@@ -163,6 +182,8 @@ Two bundled items belong to other people and keep their own terms:
 
 - The interface text uses the [Recursive](https://github.com/arrowtype/recursive) font, under the [SIL Open Font License 1.1](src/main/resources/ui/recursive-OFL.txt).
 - The `nestest` ROM and its log, used only by the tests, are by Kevin Horton. See [their notes](src/test/resources/nestest/README.md).
+
+The pictures show Blade Buster by HLC Project and other homebrew, which belong to their authors. Nintendo Entertainment System is a trademark of Nintendo, which has no relation with this project.
 
 ---
 
