@@ -1,6 +1,8 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.state;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.Nes;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.disk.DiskImage;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.disk.RamAdapter;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Button;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.InesImage;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.MapperManager;
@@ -13,6 +15,8 @@ import java.io.IOException;
 import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
@@ -39,7 +43,7 @@ class SaveStateTest {
             "SampleBuffer.differences", "SampleBuffer.differenceSum", "SampleBuffer.differenceInput",
             "SampleBuffer.differenceOutput", "Apu.mutedChannels", "Controller.pressed",
             "Controller.turbo", "Controller.turboDown", "Mapper.prgRomData", "Mapper.submapper", "Unrom512Mapper.choosesNametable",
-            "Zapper.aim", "Namco163Audio.scale",
+            "Zapper.aim", "Namco163Audio.scale", "DiskDrive.original",
             "NoiseChannel.periods", "DmcChannel.periods");
 
     @TempDir
@@ -50,10 +54,21 @@ class SaveStateTest {
     void coversEveryField() throws IOException {
         for (int mapper = 0; mapper < 256; mapper++) {
             if (MapperManager.isSupported(mapper)) {
-                checkEveryField(mapper, CHR_RAM);
-                checkEveryField(mapper, CHR_ROM);
+                int number = mapper;
+                checkEveryField("mapper " + mapper, () -> console(number, CHR_RAM), CHR_RAM);
+                checkEveryField("mapper " + mapper, () -> console(number, CHR_ROM), CHR_ROM);
             }
         }
+    }
+
+    @Test
+    @DisplayName("with the Disk System, each field of the console is saved and loaded")
+    void coversDiskSystem() throws IOException {
+        Files.write(directory.resolve("disksys.rom"), new byte[RamAdapter.BIOS_BYTES]);
+        byte[] disk = Arrays.copyOf("\u0001*NINTENDO-HVC*".getBytes(StandardCharsets.ISO_8859_1), DiskImage.SIDE_BYTES);
+        Path game = Files.write(directory.resolve("game.fds"), disk);
+
+        checkEveryField("Disk System", () -> new Nes(new RomLoader().loadRom(game.toString())), CHR_RAM);
     }
 
     @Test
@@ -95,20 +110,20 @@ class SaveStateTest {
     /**
      * Fills every field with noise, so a field that was forgotten shows up even if no game would have changed it.
      */
-    private void checkEveryField(int mapper, int chrUnits) throws IOException {
-        Nes original = console(mapper, chrUnits);
+    private static void checkEveryField(String name, ConsoleSource source, int chrUnits) throws IOException {
+        Nes original = source.create();
         Set<String> filled = new TreeSet<>();
-        Random random = new Random(mapper);
+        Random random = new Random(name.hashCode());
         visit(original, seen(), (owner, field) -> {
             fill(owner, field, random);
             filled.add(nameOf(field));
         }, chrUnits);
-        Nes copy = console(mapper, chrUnits);
+        Nes copy = source.create();
 
         copy.loadState(original.saveState());
 
         assertTrue(filled.size() > 100, "Only found " + filled);
-        assertEquals(describe(original, chrUnits), describe(copy, chrUnits), "mapper " + mapper);
+        assertEquals(describe(original, chrUnits), describe(copy, chrUnits), name);
     }
 
     private static String describe(Nes nes, int chrUnits) throws IOException {
@@ -215,6 +230,10 @@ class SaveStateTest {
         for (int i = 0; i < frames; i++) {
             nes.runFrame();
         }
+    }
+
+    private interface ConsoleSource {
+        Nes create() throws IOException;
     }
 
     private interface FieldVisitor {

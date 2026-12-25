@@ -1,9 +1,12 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.rom;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.disk.DiskImage;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.disk.RamAdapter;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.Mapper;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,10 +17,27 @@ import java.util.List;
  */
 public class RomLoader {
 
+    private static final String DISK_BIOS = "disksys.rom";
+    /** What a cartridge like the RAM adapter would say of itself. */
+    private static final NESFileHeader DISK_HEADER = new NESFileHeader(List.of(
+            (byte) 'N', (byte) 'E', (byte) 'S', (byte) 0x1A, (byte) 0, (byte) 0, (byte) 0x42, (byte) 0x10,
+            (byte) 0, (byte) 0, (byte) 0, (byte) 0, (byte) 0, (byte) 0, (byte) 0, (byte) 0));
+
+    private final Path biosFolder;
+
+    public RomLoader() {
+        this(null);
+    }
+
+    /** @param biosFolder Where to look for the BIOS of the Disk System when it is not next to the game, or null. */
+    public RomLoader(Path biosFolder) {
+        this.biosFolder = biosFolder;
+    }
+
     /**
      * Loads a NES ROM from the specified file path.
      *
-     * @param filePath The path to the .nes file, or to a zip archive with one.
+     * @param filePath The path to the .nes or .fds file, or to a zip archive with one.
      * @return A fully loaded ICartridge object.
      * @throws IOException If there's an error reading the file.
      * @throws IllegalArgumentException If the NES file header is invalid or data is incomplete.
@@ -25,13 +45,16 @@ public class RomLoader {
     public ICartridge loadRom(String filePath) throws IOException {
         try (InputStream fis = RomFile.open(Path.of(filePath))) {
             // Read header (first 16 bytes)
+            byte[] start = fis.readNBytes(DiskImage.SIGNATURE_BYTES);
+            if (DiskImage.matches(start)) {
+                return insertDisk(DiskImage.read(start, fis), Path.of(filePath));
+            }
+            if (start.length < DiskImage.SIGNATURE_BYTES) {
+                throw new IOException("Unexpected end of file while reading header.");
+            }
             List<Byte> header = new ArrayList<>();
-            for (int i = 0; i < 16; i++) {
-                int byteValue = fis.read();
-                if (byteValue == -1) {
-                    throw new IOException("Unexpected end of file while reading header.");
-                }
-                header.add((byte) byteValue);
+            for (byte value : start) {
+                header.add(value);
             }
 
             NESFileHeader NESFileHeader = new NESFileHeader(header);
@@ -78,5 +101,21 @@ public class RomLoader {
             // Return the fully constructed Cartridge
             return new Cartridge(NESFileHeader, prgRomData, chrRomData, trainerData, mapper);
         }
+    }
+
+    /** Connects the Disk System with its BIOS, which nobody may distribute, so the player has to bring it. */
+    private ICartridge insertDisk(DiskImage image, Path file) throws IOException {
+        Path folder = file.toAbsolutePath().getParent();
+        for (Path place : biosFolder == null ? List.of(folder) : List.of(folder, biosFolder)) {
+            Path bios = place.resolve(DISK_BIOS);
+            if (Files.isRegularFile(bios)) {
+                if (Files.size(bios) != RamAdapter.BIOS_BYTES) {
+                    throw new IOException(DISK_BIOS + " must have exactly 8 KB");
+                }
+                RamAdapter adapter = new RamAdapter(Files.readAllBytes(bios), image);
+                return new Cartridge(DISK_HEADER, adapter.bios(), image.content(), null, adapter);
+            }
+        }
+        throw new IOException("Disk games need the BIOS, " + DISK_BIOS + ", in their folder");
     }
 }

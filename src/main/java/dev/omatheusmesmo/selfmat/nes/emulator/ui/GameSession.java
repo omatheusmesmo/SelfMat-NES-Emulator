@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.disk.DiskDrive;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.disk.RamAdapter;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.Nes;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Apu;
@@ -17,6 +19,8 @@ import dev.omatheusmesmo.selfmat.nes.emulator.ui.sound.SoundEffects;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sound.SoundProfile;
 
 import java.io.IOException;
+import java.nio.file.Path;
+import java.nio.file.Files;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
@@ -41,6 +45,7 @@ final class GameSession {
     private final BatterySave save;
     private final StateSlots states;
     private final CheatList cheats;
+    private final DiskDrive drive;
     private long framesPlayed;
     private boolean zapper;
     private Netplay netplay;
@@ -67,12 +72,13 @@ final class GameSession {
     /** @param savesProgress Whether the battery of the cartridge is written to its file. */
     GameSession(RomEntry rom, Region region, Speaker speaker, boolean savesProgress) throws IOException {
         this.rom = rom;
-        ICartridge cartridge = new RomLoader().loadRom(rom.path().toString());
+        ICartridge cartridge = new RomLoader(Settings.defaultFile().getParent()).loadRom(rom.path().toString());
         this.save = insertBattery(rom, cartridge, savesProgress);
         this.romChecksum = checksum(cartridge);
-        this.states = new StateSlots(rom.path(), romChecksum);
+        this.drive = cartridge.getMapper() instanceof RamAdapter adapter ? adapter.drive() : null;
+        this.states = new StateSlots(rom.filesPath(), romChecksum);
         this.nes = new Nes(cartridge, region);
-        this.cheats = new CheatList(rom.path());
+        this.cheats = new CheatList(rom.filesPath());
         nes.setCheats(speaker == null ? List.of() : cheats.inUse());
         this.speaker = speaker;
         this.loop = new EmulationLoop(nes, new Rewind(speaker == null ? 0 : REWIND_BYTES), this::finishFrame, error -> failure = String.valueOf(error.getMessage()));
@@ -161,6 +167,24 @@ final class GameSession {
         if (netplay != null) {
             netplay.close();
         }
+    }
+
+    /** @return Whether the game has more than one side of a disk to choose from. */
+    boolean canChangeDisk() {
+        return drive != null && drive.sides() > 1 && !isShared();
+    }
+
+    /** @return The side in the drive, as it is written on the disks. */
+    String diskSide() {
+        String name = "ide " + (char) ('A' + drive.side() % 2);
+        return drive.sides() > 2 ? "Disk " + (drive.side() / 2 + 1) + ", s" + name : "S" + name;
+    }
+
+    void changeDisk(int steps) {
+        loop.withConsole(console -> {
+            drive.insert(Math.floorMod(drive.side() + steps, drive.sides()));
+            return null;
+        });
     }
 
     boolean hasZapper() {
@@ -370,10 +394,14 @@ final class GameSession {
         if (!rom.battery() || memory.length == 0) {
             return null;
         }
-        if (writable) {
-            return new BatterySave(rom.path(), memory);
+        Path file = BatterySave.fileFor(rom.filesPath());
+        if (rom.isDisk() && Files.exists(file) && Files.size(file) != memory.length) {
+            throw new IOException(file.getFileName() + " belongs to another game or emulator");
         }
-        BatterySave.load(rom.path(), memory);
+        if (writable) {
+            return new BatterySave(rom.filesPath(), memory);
+        }
+        BatterySave.load(rom.filesPath(), memory);
         return null;
     }
 

@@ -19,7 +19,7 @@ final class Rewind {
 
     private final long maxBytes;
     private final Deque<Past> states = new ArrayDeque<>();
-    private final byte[] compressed = new byte[1 << 17];
+    private byte[] compressed = new byte[1 << 17];
     private long bytes;
     private int framesToSkip;
 
@@ -59,6 +59,9 @@ final class Rewind {
     }
 
     private byte[] compress(byte[] state) {
+        if (compressed.length < state.length + state.length / 8) {
+            compressed = new byte[state.length + state.length / 8];
+        }
         try (Deflater deflater = new Deflater(Deflater.BEST_SPEED)) {
             deflater.setInput(state);
             deflater.finish();

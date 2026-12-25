@@ -48,8 +48,11 @@ final class GameMenus {
     }
 
     private Menu alone() {
-        return new Menu(null)
-                .add("Resume", app::closeMenu)
+        Menu menu = new Menu(null).add("Resume", app::closeMenu);
+        if (app.session().canChangeDisk()) {
+            addChoice(menu, "Disk", app.session()::diskSide, app.session()::changeDisk);
+        }
+        return menu
                 .add("Save state", () -> app.openMenu(saveStates()))
                 .add("Load state", () -> app.openMenu(loadStates()))
                 .add("Cheats", this::cheatsState, () -> app.openMenu(cheats()))

@@ -16,7 +16,7 @@ A **Nintendo Entertainment System emulator** written in Java, with an interface 
 
 ## ✨ Highlights
 
-- **Library** that plays the selected game as its own preview, from folders, `.nes` files and zip archives.
+- **Library** that plays the selected game as its own preview, from folders, `.nes` and `.fds` files and zip archives.
 - **Two players** with keyboard or controllers that connect at any time, remapping and turbo.
 - **Save states** with pictures, a last session to continue from, and battery saves shared with other emulators.
 - **Light gun** games, aimed with the mouse.
@@ -25,6 +25,7 @@ A **Nintendo Entertainment System emulator** written in Java, with an interface 
 - **Seven video filters**: televisions, arcade monitor, scanlines, handheld LCD, smooth upscaling and sharp pixels.
 - **Sound** in stereo, with tones, echo and a switch for each channel.
 - **American, Japanese and European** games, each at the speed of its console.
+- **Famicom Disk System**, with its sound channel and games that save on the disk.
 - **Online play** for two, by address.
 - **Debugger** with breakpoints, steps, registers and memory next to the picture.
 - **Accurate where it matters**: checked against the `nestest` log and public test ROMs for the processor, the picture and the sound.
@@ -42,7 +43,7 @@ mvn package
 java -jar target/selfmat-nes-emulator-1.0-SNAPSHOT.jar path/to/games
 ```
 
-The path is optional and can be a folder or a single `.nes` file. Files and folders can also be dropped on the window. The last folder is remembered in `~/.config/selfmat-nes/settings.properties`.
+The path is optional and can be a folder or a single game. Files and folders can also be dropped on the window. The last folder is remembered in `~/.config/selfmat-nes/settings.properties`.
 
 The library plays the selected game silently as its own preview. Press Enter to play it with sound.
 
@@ -73,6 +74,7 @@ Games for the Zapper need the light gun in the second port, which *Controls* swa
 | F5 / F8 | Save / load state |
 | C | Next video filter |
 | M | Mute |
+| F6 | Next side of the disk, in Disk System games |
 | F10 | Debugger |
 | F12 | Screenshot, saved in the pictures folder |
 | F11 | Fullscreen |
@@ -89,6 +91,12 @@ Games for the Zapper need the light gun in the second port, which *Controls* swa
 **Save states** keep a moment of any game. The pause menu shows a picture of each of the five slots, and F5 and F8 save and load the last one used. A game that is closed can be continued from *Last session*. The files are next to the ROM.
 
 **Cheats** are in the pause menu too. They take Game Genie codes (`SXIOPO`) and raw ones, which are an address and a value (`0075:09`), with the expected value in the middle if there is one (`94A7?03:02`). A name may follow the code, and the list is kept in a `.cheats` text file next to the ROM.
+
+### Disk System games
+
+Games of the Famicom Disk System come in `.fds` files. They need the BIOS of the system, which belongs to Nintendo and is not part of this project. Put your copy, named `disksys.rom`, in the folder of the games or in `~/.config/selfmat-nes`. There are also free replacements, such as [fds-compat-bios](https://github.com/gamecenter-wasabi/fds-compat-bios).
+
+When a game asks for the other side, press F6 or choose it under *Disk* in the pause menu. What games write on the disk goes to a file such as `Game.fds.sav` next to the game, and the `.fds` file never changes. Unlike the saves of cartridges, these files cannot be exchanged with other emulators. The side cannot be changed while playing online.
 
 ### Playing online
 
