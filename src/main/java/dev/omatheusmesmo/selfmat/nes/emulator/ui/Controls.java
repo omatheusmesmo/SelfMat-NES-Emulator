@@ -29,7 +29,9 @@ final class Controls {
     private static final Map<Integer, Command> GLOBAL_KEY_COMMANDS = Map.of(
             MENU_KEY, Command.MENU,
             FULLSCREEN_KEY, Command.FULLSCREEN,
-            0x06, Command.TOGGLE_CRT);
+            0x06, Command.TOGGLE_CRT,
+            0x3E, Command.SAVE_STATE,
+            0x41, Command.LOAD_STATE);
 
     private static final Map<Integer, Command> PAD_COMMANDS = Map.ofEntries(
             Map.entry(PadCode.SOUTH, Command.CONFIRM),

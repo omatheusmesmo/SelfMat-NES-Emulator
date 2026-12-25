@@ -9,6 +9,7 @@ import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.RomLoader;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Speaker;
 
 import java.io.IOException;
+import java.util.zip.CRC32;
 
 /**
  * A console running one ROM. The emulation has its own thread and leaves each picture for the interface to pick up.
@@ -17,12 +18,15 @@ final class GameSession {
 
     private static final int GLOW_SAMPLE_STEP = 61;
     private static final int FRAMES_BETWEEN_SAVES = 300;
+    private static final int FRAMES_OF_A_GLANCE = 600;
 
     private final RomEntry rom;
     private final Nes nes;
     private final Speaker speaker;
     private final EmulationLoop loop;
     private final BatterySave save;
+    private final StateSlots states;
+    private long framesPlayed;
     private final short[] samples = new short[Apu.SAMPLE_RATE / 10];
 
     private final int[] picture = new int[Ppu.SCREEN_WIDTH * Ppu.SCREEN_HEIGHT];
@@ -36,6 +40,7 @@ final class GameSession {
         this.rom = rom;
         ICartridge cartridge = new RomLoader().loadRom(rom.path().toString());
         this.save = insertBattery(rom, cartridge, speaker != null);
+        this.states = new StateSlots(rom.path(), checksum(cartridge));
         this.nes = new Nes(cartridge);
         this.speaker = speaker;
         this.loop = new EmulationLoop(nes, this::finishFrame, error -> failure = String.valueOf(error.getMessage()));
@@ -69,11 +74,49 @@ final class GameSession {
     }
 
     void reset() {
-        loop.requestReset();
+        loop.withConsole(console -> {
+            console.reset();
+            return null;
+        });
     }
 
+    StateSlots states() {
+        return states;
+    }
+
+    void saveState(int slot) throws IOException {
+        states.save(slot, loop.withConsole(GameSession::momentOf));
+    }
+
+    /** Continues from a saved state, or leaves the game as it is when that is not possible. */
+    void loadState(int slot) throws IOException {
+        StateSlots.Moment moment = states.load(slot);
+        if (moment.picture().length != picture.length) {
+            throw new IOException("The file is damaged");
+        }
+        try {
+            loop.withConsole(console -> {
+                console.loadState(moment.console());
+                show(moment.picture());
+                return null;
+            });
+        } catch (IllegalArgumentException e) {
+            throw new IOException(e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Stops the game, which can be continued later from the last session slot unless it was only a glance.
+     */
     void stop() {
         loop.stop();
+        if (speaker != null && failure == null && framesPlayed >= FRAMES_OF_A_GLANCE) {
+            try {
+                saveState(StateSlots.LAST_SESSION);
+            } catch (IOException e) {
+                System.err.println("Could not save the last session: " + e.getMessage());
+            }
+        }
         if (save != null) {
             save.store();
             save.close();
@@ -130,14 +173,28 @@ final class GameSession {
         return null;
     }
 
+    private static StateSlots.Moment momentOf(Nes console) {
+        return new StateSlots.Moment(console.ppu().frameBuffer().clone(), console.saveState());
+    }
+
+    private static long checksum(ICartridge cartridge) {
+        CRC32 checksum = new CRC32();
+        checksum.update(cartridge.prgRomData());
+        checksum.update(cartridge.chrRomData());
+        return checksum.getValue();
+    }
+
+    private synchronized void show(int[] frame) {
+        System.arraycopy(frame, 0, picture, 0, picture.length);
+        pictureIsNew = true;
+    }
+
     private void finishFrame(Nes console) {
-        if (save != null && console.ppu().frameCount() % FRAMES_BETWEEN_SAVES == 0) {
+        framesPlayed++;
+        if (save != null && framesPlayed % FRAMES_BETWEEN_SAVES == 0) {
             save.store();
         }
-        synchronized (this) {
-            System.arraycopy(console.ppu().frameBuffer(), 0, picture, 0, picture.length);
-            pictureIsNew = true;
-        }
+        show(console.ppu().frameBuffer());
         int count = console.apu().drainSamples(samples);
         if (speaker != null) {
             speaker.play(samples, count);

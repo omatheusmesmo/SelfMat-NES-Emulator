@@ -14,8 +14,9 @@ final class Menu {
      * @param state What the option shows next to its label, asked again on every frame.
      * @param choose What happens when the user confirms the option.
      * @param adjust What happens when the user moves it one step to the left (-1) or to the right (1).
+     * @param picture What to show on the screen while the option is selected, or null to leave the game there.
      */
-    record Option(String label, Supplier<String> state, Runnable choose, IntConsumer adjust) {
+    record Option(String label, Supplier<String> state, Runnable choose, IntConsumer adjust, int[] picture) {
     }
 
     private final String heading;
@@ -36,7 +37,12 @@ final class Menu {
     }
 
     Menu add(String label, Supplier<String> state, Runnable choose, IntConsumer adjust) {
-        options.add(new Option(label, state, choose, adjust));
+        options.add(new Option(label, state, choose, adjust, null));
+        return this;
+    }
+
+    Menu add(String label, String state, int[] picture, Runnable choose) {
+        options.add(new Option(label, () -> state, choose, steps -> { }, picture));
         return this;
     }
 
@@ -50,6 +56,11 @@ final class Menu {
 
     int selected() {
         return selected;
+    }
+
+    /** @return What the selected option shows on the screen, or null. */
+    int[] picture() {
+        return options.get(selected).picture();
     }
 
     void select(int index) {

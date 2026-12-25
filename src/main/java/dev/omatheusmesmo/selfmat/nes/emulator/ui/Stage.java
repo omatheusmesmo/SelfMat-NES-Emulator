@@ -45,6 +45,8 @@ final class Stage {
     private final float[] light = new float[3];
 
     private GameSession shownSession;
+    private int[] shownPicture = picture;
+    private float noticeShare;
     private double time;
     private float selectionRow;
     private float scroll;
@@ -85,6 +87,7 @@ final class Stage {
         if (pauseShare > 0.01f && shownMenu != null) {
             drawPauseMenu(app);
         }
+        drawNotice(app);
         canvas.end();
     }
 
@@ -121,8 +124,10 @@ final class Stage {
             pictureShare = 0;
         }
         boolean updated = session != null && session.takePicture(picture);
-        if (updated) {
-            canvas.updatePicture(picture);
+        int[] wanted = app.menu() == null || app.menu().picture() == null ? picture : app.menu().picture();
+        if (updated && wanted == picture || wanted != shownPicture) {
+            canvas.updatePicture(wanted);
+            shownPicture = wanted;
         }
         if (updated || pictureShare > 0) {
             pictureShare = approach(pictureShare, 1, SCREEN_SPEED, seconds);
@@ -139,6 +144,7 @@ final class Stage {
         scroll = approach(scroll, scrollTarget(selected, app.library().entries().size(), visibleRows()), MOVE_SPEED, seconds);
         animateMenu(app.menu(), seconds);
         gameShare = approach(gameShare, app.mode() == App.Mode.LIBRARY ? 0 : 1, SCREEN_SPEED, seconds);
+        noticeShare = approach(noticeShare, app.isNoticeVisible() ? 1 : 0, SCREEN_SPEED, seconds);
         pauseShare = approach(pauseShare, app.mode() == App.Mode.PAUSED ? 1 : 0, SCREEN_SPEED, seconds);
     }
 
@@ -346,6 +352,9 @@ final class Stage {
         float x = MARGIN + slide;
         canvas.rectangle(0, 0, canvas.width(), canvas.height(), Theme.GROUND, 0.45f * alpha);
         canvas.glow(0, canvas.height() / 2, canvas.width() * 0.75f, canvas.height() * 0.95f, Theme.GROUND, alpha);
+        if (shownMenu.picture() != null) {
+            drawOptionPicture(app, alpha);
+        }
         boolean main = shownMenu.heading() == null;
         canvas.text(Font.LABEL, main ? "PAUSED" : shownMenu.heading(), x + 22, menuTop - 104, Theme.MINT, alpha);
         String title = app.session() == null ? "" : app.session().rom().title();
@@ -363,6 +372,16 @@ final class Stage {
         }
     }
 
+    /** The picture of the selected option, which is the one on the canvas, in a frame beside the menu. */
+    private void drawOptionPicture(App app, float alpha) {
+        float left = MARGIN + MENU_WIDTH + COLUMN_GAP;
+        float width = Math.min(canvas.width() - MARGIN - left, (canvas.height() - MENU_SURROUNDINGS) * PICTURE_RATIO);
+        float height = width / PICTURE_RATIO;
+        float y = (canvas.height() - height) / 2;
+        canvas.bordered(left - FRAME, y - FRAME, width + 2 * FRAME, height + 2 * FRAME, 26, 1.5f, Theme.LINE, Theme.PANEL, alpha);
+        canvas.picture(left, y, width, height, 14, app.crt() ? 1 : 0, alpha);
+    }
+
     private void drawOption(Menu.Option option, float x, float y, float chosen, float alpha) {
         String state = canvas.fit(Font.LABEL, option.state().get(), MENU_WIDTH / 2);
         float stateWidth = canvas.textWidth(Font.LABEL, state);
@@ -371,6 +390,16 @@ final class Stage {
                 mix(Theme.TEXT, Theme.GROUND, chosen), alpha);
         canvas.text(Font.LABEL, state, x + MENU_WIDTH - 22 - stateWidth,
                 y + (MENU_ROW_HEIGHT - canvas.lineHeight(Font.LABEL)) / 2, mix(Theme.DIM, Theme.GROUND, chosen), alpha);
+    }
+
+    private void drawNotice(App app) {
+        if (noticeShare > 0.01f) {
+            float width = canvas.textWidth(Font.BODY, app.notice()) + 48;
+            float x = canvas.width() - MARGIN - width;
+            float y = canvas.height() - 104 + 20 * (1 - noticeShare);
+            canvas.bordered(x, y, width, 48, 14, 1.5f, Theme.LINE, Theme.PANEL, noticeShare);
+            canvas.text(Font.BODY, app.notice(), x + 24, y + (48 - canvas.lineHeight(Font.BODY)) / 2, Theme.TEXT, noticeShare);
+        }
     }
 
     private Box previewBox() {
