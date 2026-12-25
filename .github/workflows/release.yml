@@ -1,0 +1,130 @@
+name: Release
+
+# A tag like v0.1.0 leaves a draft release with every package, which somebody has to publish by hand.
+# Pull requests that change this file only build and try the packages.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: linux-x64
+            runner: ubuntu-22.04
+          - system: windows-x64
+            runner: windows-latest
+            # Without these, a terminal opens behind the window.
+            native-options: -H:+UnlockExperimentalVMOptions -H:NativeLinkerOption=/SUBSYSTEM:WINDOWS -H:NativeLinkerOption=/ENTRY:mainCRTStartup
+          - system: macos-arm64
+            runner: macos-latest
+            java-options: -XstartOnFirstThread
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up GraalVM 25
+        uses: graalvm/setup-graalvm@v1
+        with:
+          distribution: graalvm
+          java-version: '25'
+          cache: maven
+
+      - name: Build the jar and the executable
+        run: mvn --batch-mode --no-transfer-progress -Pnative -DskipTests package
+        env:
+          NATIVE_IMAGE_OPTIONS: ${{ matrix.native-options }}
+
+      - name: Get SDL3 for Windows
+        if: runner.os == 'Windows'
+        run: |
+          curl -fsSL -o sdl.zip "https://github.com/libsdl-org/SDL/releases/download/release-$SDL/SDL3-$SDL-win32-x64.zip"
+          echo "$SHA256  sdl.zip" | sha256sum --check
+          7z x sdl.zip -osdl SDL3.dll LICENSE.txt
+        env:
+          SDL: 3.4.22
+          SHA256: 274a51d063f1e66dc4a529af80e52e5f9de382be3f045b84f0560d76b277f417
+
+      - name: Get SDL3 for macOS
+        if: runner.os == 'macOS'
+        run: brew install sdl3
+
+      - name: Put the package together
+        run: |
+          jar=$(basename target/selfmat-nes-emulator-*.jar .jar)
+          name="selfmat-nes-${jar#selfmat-nes-emulator-}-${{ matrix.system }}"
+          mkdir -p dist "$name"
+          cp README.md LICENSE THIRD-PARTY-NOTICES.md "$name"
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp target/selfmat-nes.exe sdl/SDL3.dll "$name"
+            cp sdl/LICENSE.txt "$name/SDL3-LICENSE.txt"
+            7z a "dist/$name.zip" "$name"
+          else
+            cp target/selfmat-nes "$name"
+            tar -czf "dist/$name.tar.gz" "$name"
+          fi
+          if [ "$RUNNER_OS" = Linux ]; then
+            cp target/selfmat-nes-emulator-*.jar dist
+          fi
+          echo "PACKAGE=$name" >> "$GITHUB_ENV"
+
+      - name: Try the executable and the jar
+        run: |
+          rom=src/test/resources/nestest/nestest.nes
+          if [ "$RUNNER_OS" = Linux ]; then
+            docker run --rm -v "$PWD:/work" -w /work debian:13 bash -c \
+              "apt-get -qq update && apt-get -qq install -y libsdl3-0 > /dev/null && tools/try-start.sh '$PACKAGE/selfmat-nes' $rom"
+          elif [ "$RUNNER_OS" = Windows ]; then
+            tools/try-start.sh "$PACKAGE/selfmat-nes.exe" $rom
+            PATH="$PWD/sdl:$PATH" tools/try-start.sh java -jar target/selfmat-nes-emulator-*.jar $rom
+          else
+            tools/try-start.sh "$PACKAGE/selfmat-nes" $rom
+            tools/try-start.sh java ${{ matrix.java-options }} -jar target/selfmat-nes-emulator-*.jar $rom
+          fi
+
+      - name: Keep the packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.system }}
+          path: dist/*
+
+  draft:
+    name: draft release
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Get the packages
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create the draft
+        run: |
+          test -f "dist/selfmat-nes-emulator-${GITHUB_REF_NAME#v}.jar"
+          (cd dist && sha256sum -- * > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes --title "SelfMat NES ${GITHUB_REF_NAME#v}"
+        env:
+          GH_TOKEN: ${{ github.token }}
