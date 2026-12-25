@@ -14,6 +14,7 @@ import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.AclEntryType;
 import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -31,7 +32,7 @@ class RomLibraryTest {
     @TempDir
     Path folder;
 
-    private final RomLibrary library = new RomLibrary();
+    private final RomLibrary library = new RomLibrary(Runnable::run);
 
     @Test
     @DisplayName("a folder shows its valid ROMs and those of its subfolders, sorted by title")
@@ -42,23 +43,64 @@ class RomLibraryTest {
         Files.writeString(folder.resolve("notes.nes"), "this is not a ROM image");
         Files.writeString(folder.resolve("readme.txt"), "hello");
 
-        library.open(folder);
+        look(folder);
 
-        assertEquals(List.of("Arkanoid", "zelda like"), library.entries().stream().map(RomEntry::title).toList());
+        assertEquals(List.of("Arkanoid", "zelda like"), titles());
         assertFalse(library.entries().get(0).isSupported());
         assertTrue(library.entries().get(1).isSupported());
         assertEquals("MMC3", library.entries().get(1).board());
     }
 
     @Test
-    @DisplayName("opening a ROM shows its folder with that ROM chosen")
-    void selectsOpenedRom() throws IOException {
+    @DisplayName("a game in two folders of the library, one inside the other, shows once")
+    void joinsFolders() throws IOException {
+        Path inside = Files.createDirectory(folder.resolve("inside"));
+        rom("b.nes", MMC3);
+        rom("inside/a.nes", MMC3);
+
+        look(folder, inside, folder.resolve("missing"));
+
+        assertEquals(List.of("a", "b"), titles());
+        assertEquals(1, library.count(inside));
+        assertEquals(2, library.count(folder));
+    }
+
+    @Test
+    @DisplayName("an opened game is chosen and stays in the library, whatever the folders have")
+    void keepsOpenedGame() throws IOException {
+        Path elsewhere = Files.createDirectory(folder.resolve("elsewhere"));
+        Path games = Files.createDirectory(folder.resolve("games"));
+        rom("games/a.nes", MMC3);
+        rom("games/z.nes", MMC3);
+        look(games);
+
+        library.open(RomEntry.read(rom("elsewhere/m.nes", MMC3)).orElseThrow());
+        assertEquals("m", library.selected().orElseThrow().title());
+
+        rom("games/b.nes", MMC3);
+        look(games);
+        assertEquals(List.of("a", "b", "m", "z"), titles());
+        assertEquals("m", library.selected().orElseThrow().title());
+        assertEquals(1, library.count(elsewhere));
+    }
+
+    @Test
+    @DisplayName("only the last search counts, whatever the order in which they end")
+    void ignoresOldSearches() throws IOException {
+        List<Runnable> searches = new ArrayList<>();
+        RomLibrary slow = new RomLibrary(searches::add);
         rom("a.nes", MMC3);
-        Path wanted = rom("b.nes", MMC3);
+        slow.lookIn(List.of(folder));
+        slow.lookIn(List.of());
 
-        assertEquals(folder, library.open(wanted));
+        searches.get(1).run();
+        assertTrue(slow.isLooking());
+        assertTrue(slow.update());
+        searches.get(0).run();
 
-        assertEquals("b", library.selected().orElseThrow().title());
+        assertFalse(slow.update());
+        assertFalse(slow.isLooking());
+        assertEquals(List.of(), slow.entries());
     }
 
     @Test
@@ -68,33 +110,21 @@ class RomLibraryTest {
         Files.createSymbolicLink(folder.resolve("loop"), folder);
         Path locked = Files.createDirectory(folder.resolve("locked"));
 
-        whileUnreadable(locked, () -> library.open(wanted));
+        whileUnreadable(locked, () -> look(folder));
 
-        assertTrue(library.isSelected(wanted));
-    }
-
-    @Test
-    @DisplayName("opening a file that is not a ROM shows its folder without choosing that file")
-    void doesNotSelectOtherFiles() throws IOException {
-        rom("a.nes", MMC3);
-        Path notes = Files.writeString(folder.resolve("notes.txt"), "hello");
-
-        library.open(notes);
-
-        assertEquals(1, library.entries().size());
-        assertFalse(library.isSelected(notes));
+        assertTrue(library.entries().stream().anyMatch(rom -> rom.path().equals(wanted)));
     }
 
     @Test
     @DisplayName("the selection stops at both ends and an empty folder selects nothing")
     void selectionIsBounded() throws IOException {
-        library.open(folder);
+        look(folder);
         library.select(3);
         assertTrue(library.selected().isEmpty());
 
         rom("a.nes", MMC3);
         rom("b.nes", MMC3);
-        library.open(folder);
+        look(folder);
         library.select(Integer.MAX_VALUE);
         assertEquals(1, library.selectedIndex());
         library.select(-5);
@@ -130,6 +160,15 @@ class RomLibraryTest {
 
         assertEquals(Optional.empty(), RomEntry.read(folder.resolve("bad.nes")));
         assertTrue(RomEntry.read(folder.resolve("good.nes")).isPresent());
+    }
+
+    private void look(Path... folders) {
+        library.lookIn(List.of(folders));
+        assertTrue(library.update());
+    }
+
+    private List<String> titles() {
+        return library.entries().stream().map(RomEntry::title).toList();
     }
 
     private Path rom(String name, int mapper) throws IOException {

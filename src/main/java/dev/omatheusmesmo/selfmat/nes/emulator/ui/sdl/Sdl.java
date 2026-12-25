@@ -99,6 +99,9 @@ final class Sdl {
     private static final MethodHandle SHOW_OPEN_FOLDER_DIALOG = LINKER.downcallHandle(
             LIBRARY.findOrThrow("SDL_ShowOpenFolderDialog"),
             FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS, ADDRESS, JAVA_BOOLEAN));
+    private static final MethodHandle SHOW_OPEN_FILE_DIALOG = LINKER.downcallHandle(
+            LIBRARY.findOrThrow("SDL_ShowOpenFileDialog"),
+            FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS, ADDRESS, JAVA_INT, ADDRESS, JAVA_BOOLEAN));
 
     private static final Optional<MethodHandle> CREATE_GPU_RENDERER =
             optional("SDL_CreateGPURenderer", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS));
@@ -289,6 +292,17 @@ final class Sdl {
     static void showOpenFolderDialog(MemorySegment callback, MemorySegment window) {
         call(() -> {
             SHOW_OPEN_FOLDER_DIALOG.invokeExact(callback, MemorySegment.NULL, window, MemorySegment.NULL, false);
+            return null;
+        });
+    }
+
+    /**
+     * @param callback Address of a C function that receives the chosen file, possibly on another thread.
+     * @param filters Pairs of C strings, a name and its extensions, which must outlive the dialog.
+     */
+    static void showOpenFileDialog(MemorySegment callback, MemorySegment window, MemorySegment filters, int count) {
+        call(() -> {
+            SHOW_OPEN_FILE_DIALOG.invokeExact(callback, MemorySegment.NULL, window, filters, count, MemorySegment.NULL, false);
             return null;
         });
     }

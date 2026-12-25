@@ -69,6 +69,8 @@ public final class App {
     private Menu invitationMenu;
     private String failure;
     private double untilPreview;
+    private Path added;
+    private int gamesBefore = -1;
     private boolean running = true;
 
     App(Window window, Settings settings) {
@@ -84,7 +86,7 @@ public final class App {
 
     /**
      * Opens the window and runs until the user closes it.
-     * @param location A ROM to play or a folder to browse, or null to show the last folder.
+     * @param location A ROM to play or a folder to add to the library, or null to show the library.
      */
     public static void run(Path location) {
         try (Window window = new Window(TITLE)) {
@@ -95,10 +97,11 @@ public final class App {
     }
 
     void start(Path location) {
+        if (location == null || !Files.isDirectory(location)) {
+            lookForGames();
+        }
         if (location != null) {
             open(location);
-        } else {
-            settings.folder().ifPresent(this::open);
         }
     }
 
@@ -130,6 +133,9 @@ public final class App {
      */
     void frame(double seconds) {
         noticeSeconds -= seconds;
+        if (library.update()) {
+            welcomeGames();
+        }
         if (mode == Mode.LIBRARY && session == null && failure == null) {
             untilPreview -= seconds;
             if (untilPreview <= 0) {
@@ -139,7 +145,9 @@ public final class App {
         if (session != null && session.failure() != null) {
             failure = session.failure();
             stopSession();
-            showLibrary();
+            if (mode != Mode.LIBRARY) {
+                showLibrary();
+            }
         }
         if (session != null) {
             followSharing();
@@ -196,11 +204,15 @@ public final class App {
             }
             case Event.Pointer pointer -> point(pointer);
             case Event.Wheel wheel -> {
-                if (mode == Mode.LIBRARY) {
+                if (mode == Mode.LIBRARY && menu() == null) {
                     select(library.selectedIndex() - Math.round(wheel.amount()));
                 }
             }
-            case Event.FileDropped dropped -> open(dropped.path());
+            case Event.FileChosen chosen -> open(chosen.path());
+            case Event.PickerFailed failed -> {
+                System.err.println("The file explorer did not open: " + failed.reason());
+                announce("The file explorer did not open");
+            }
         }
         if (mode == Mode.PLAYING) {
             for (int player = 0; player < Bindings.PLAYERS; player++) {
@@ -267,7 +279,9 @@ public final class App {
             case SAVE_STATE -> saveState(slot);
             case LOAD_STATE -> loadState(slot);
             default -> {
-                if (mode == Mode.LIBRARY) {
+                if (menu() != null) {
+                    executeInMenu(command);
+                } else if (mode == Mode.LIBRARY) {
                     executeInLibrary(command);
                 } else {
                     executeInGame(command);
@@ -382,23 +396,24 @@ public final class App {
             case LAST -> select(Integer.MAX_VALUE);
             case CONFIRM -> play();
             case CHOOSE_FOLDER -> window.chooseFolder();
+            case MENU -> openMenu(gameMenus.library());
             default -> { }
         }
     }
 
     private void executeInGame(Command command) {
-        if (mode != Mode.PAUSED) {
-            if (command == Command.MENU && mode == Mode.DEBUGGING) {
-                resume();
-            } else if (command == Command.MENU) {
-                pause();
-            } else if (mode == Mode.PLAYING && command == Command.FREEZE) {
-                setFrozen(!frozen);
-            } else if (mode == Mode.PLAYING && command == Command.NEXT_FRAME) {
-                advanceFrame();
-            }
-            return;
+        if (command == Command.MENU && mode == Mode.DEBUGGING) {
+            resume();
+        } else if (command == Command.MENU) {
+            pause();
+        } else if (mode == Mode.PLAYING && command == Command.FREEZE) {
+            setFrozen(!frozen);
+        } else if (mode == Mode.PLAYING && command == Command.NEXT_FRAME) {
+            advanceFrame();
         }
+    }
+
+    private void executeInMenu(Command command) {
         switch (command) {
             case MENU -> closeMenu();
             case UP -> menu().move(-1);
@@ -431,10 +446,10 @@ public final class App {
         menus.push(menu);
     }
 
-    /** Goes back to the previous menu, or to the game from the first one. */
+    /** Goes back to the previous menu, or from the first one to the game or the library. */
     void closeMenu() {
         menus.pop();
-        if (menus.isEmpty()) {
+        if (menus.isEmpty() && mode == Mode.PAUSED) {
             resume();
         }
     }
@@ -669,7 +684,16 @@ public final class App {
     }
 
     private void point(Event.Pointer pointer) {
-        if (mode == Mode.LIBRARY && pointer.pressed()) {
+        if (menu() != null) {
+            stage.menuItemAt(pointer.x(), pointer.y(), menu().options().size()).ifPresent(option -> {
+                menu().select(option);
+                if (pointer.pressed()) {
+                    menu().choose();
+                }
+            });
+        } else if (mode == Mode.LIBRARY && pointer.pressed() && library.entries().isEmpty()) {
+            openMenu(gameMenus.library());
+        } else if (mode == Mode.LIBRARY && pointer.pressed()) {
             stage.rowAt(pointer.x(), pointer.y(), library.entries().size()).ifPresent(row -> {
                 if (row == library.selectedIndex()) {
                     play();
@@ -677,24 +701,71 @@ public final class App {
                     select(row);
                 }
             });
-        } else if (mode == Mode.PAUSED) {
-            stage.menuItemAt(pointer.x(), pointer.y(), menu().options().size()).ifPresent(option -> {
-                menu().select(option);
-                if (pointer.pressed()) {
-                    menu().choose();
-                }
-            });
         }
     }
 
     private void open(Path location) {
+        Path path = location.toAbsolutePath().normalize();
+        if (Files.isDirectory(path)) {
+            addFolder(path);
+        } else {
+            RomEntry.read(path).ifPresentOrElse(this::open, () -> announce("This file is not a game of the NES"));
+        }
+    }
+
+    private void open(RomEntry rom) {
         stopSession();
         failure = null;
-        settings.setFolder(library.open(location));
+        library.open(rom);
         showLibrary();
-        if (library.isSelected(location)) {
-            play();
+        play();
+    }
+
+    /** The game on screen, if there is one, goes on. */
+    private void addFolder(Path folder) {
+        settings.addFolder(folder);
+        added = folder;
+        lookForGames();
+        if (mode == Mode.LIBRARY) {
+            menus.clear();
         }
+    }
+
+    void removeFolder(Path folder) {
+        settings.removeFolder(folder);
+        lookForGames();
+        announce("The files are still in the folder");
+    }
+
+    void lookForNewGames() {
+        gamesBefore = library.entries().size();
+        lookForGames();
+        closeMenu();
+    }
+
+    private void lookForGames() {
+        library.lookIn(settings.folders());
+    }
+
+    /** Shows what a search has found, and starts the preview of another game when the chosen one has changed. */
+    private void welcomeGames() {
+        if (added != null) {
+            announce(games(library.count(added)) + " in " + GameMenus.nameOf(added));
+            added = null;
+        } else if (gamesBefore >= 0) {
+            announce(games(library.entries().size() - gamesBefore).replace(" game", " new game"));
+        }
+        gamesBefore = -1;
+        boolean same = session != null && library.selected().filter(session.rom()::equals).isPresent();
+        if (mode == Mode.LIBRARY && !same) {
+            stopSession();
+            failure = null;
+            untilPreview = 0;
+        }
+    }
+
+    static String games(long count) {
+        return count == 1 ? "1 game" : (count <= 0 ? "No" : count) + " games";
     }
 
     private void select(int index) {

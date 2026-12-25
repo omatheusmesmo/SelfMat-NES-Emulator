@@ -49,8 +49,10 @@ public final class Window implements AutoCloseable {
     private static final int WINDOW_WIDTH = 1280;
     private static final int WINDOW_HEIGHT = 800;
 
-    private static final Queue<Path> CHOSEN_FOLDERS = new ConcurrentLinkedQueue<>();
-    private static final MemorySegment FOLDER_CALLBACK = createFolderCallback();
+    private static final Queue<Event> ANSWERS = new ConcurrentLinkedQueue<>();
+    private static final MemorySegment ANSWER_CALLBACK = createAnswerCallback();
+    private static final MemorySegment GAME_FILTERS = strings("Games of the NES", "nes;fds;zip", "All files", "*");
+    private static final int GAME_FILTER_COUNT = 2;
 
     private final Arena arena = Arena.ofAuto();
     private final MemorySegment event = arena.allocate(EVENT_BYTES, Long.BYTES);
@@ -148,18 +150,25 @@ public final class Window implements AutoCloseable {
     }
 
     /**
-     * Opens the folder picker of the system. The choice arrives later as a {@link Event.FileDropped}.
+     * Opens the file explorer of the system to choose a folder. The choice arrives later as a {@link Event.FileChosen}.
      */
     public void chooseFolder() {
-        Sdl.showOpenFolderDialog(FOLDER_CALLBACK, handle);
+        Sdl.showOpenFolderDialog(ANSWER_CALLBACK, handle);
+    }
+
+    /**
+     * Opens the file explorer of the system to choose a game. The choice arrives later as a {@link Event.FileChosen}.
+     */
+    public void chooseGame() {
+        Sdl.showOpenFileDialog(ANSWER_CALLBACK, handle, GAME_FILTERS, GAME_FILTER_COUNT);
     }
 
     /**
      * Delivers everything that happened since the last call.
      */
     public void pollEvents(Consumer<Event> listener) {
-        for (Path folder = CHOSEN_FOLDERS.poll(); folder != null; folder = CHOSEN_FOLDERS.poll()) {
-            listener.accept(new Event.FileDropped(folder));
+        for (Event answer = ANSWERS.poll(); answer != null; answer = ANSWERS.poll()) {
+            listener.accept(answer);
         }
         while (Sdl.pollEvent(event)) {
             int type = event.get(JAVA_INT, 0);
@@ -200,14 +209,22 @@ public final class Window implements AutoCloseable {
                 gamepads.disconnect(event.get(JAVA_INT, 16));
                 yield new Event.PadDisconnected(event.get(JAVA_INT, 16));
             }
-            case DROP_FILE -> new Event.FileDropped(Path.of(Sdl.string(event.get(ADDRESS, 40))));
+            case DROP_FILE -> new Event.FileChosen(Path.of(Sdl.string(event.get(ADDRESS, 40))));
             default -> null;
         };
     }
 
-    private static MemorySegment createFolderCallback() {
+    private static MemorySegment strings(String... values) {
+        MemorySegment array = Arena.global().allocate(ADDRESS, values.length);
+        for (int i = 0; i < values.length; i++) {
+            array.setAtIndex(ADDRESS, i, Arena.global().allocateFrom(values[i]));
+        }
+        return array;
+    }
+
+    private static MemorySegment createAnswerCallback() {
         try {
-            MethodHandle target = MethodHandles.lookup().findStatic(Window.class, "folderChosen",
+            MethodHandle target = MethodHandles.lookup().findStatic(Window.class, "fileChosen",
                     MethodType.methodType(void.class, MemorySegment.class, MemorySegment.class, int.class));
             return Sdl.callback(target, FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, JAVA_INT), Arena.global());
         } catch (ReflectiveOperationException e) {
@@ -218,13 +235,14 @@ public final class Window implements AutoCloseable {
     /**
      * Called from C with a null-terminated array of paths, which is null on failure and empty when cancelled.
      */
-    private static void folderChosen(MemorySegment userData, MemorySegment paths, int filter) {
+    private static void fileChosen(MemorySegment userData, MemorySegment paths, int filter) {
         if (Sdl.isNull(paths)) {
+            ANSWERS.add(new Event.PickerFailed(Sdl.getError()));
             return;
         }
         String first = Sdl.string(paths.reinterpret(ADDRESS.byteSize()).get(ADDRESS, 0));
         if (!first.isEmpty()) {
-            CHOSEN_FOLDERS.add(Path.of(first));
+            ANSWERS.add(new Event.FileChosen(Path.of(first)));
         }
     }
 

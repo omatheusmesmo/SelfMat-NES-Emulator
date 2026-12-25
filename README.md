@@ -58,7 +58,9 @@ On macOS, the second one needs `-XstartOnFirstThread` after `java`.
 
 To build the `.jar` you need JDK 25 and Maven. `mvn package` leaves it in `target`.
 
-The path is optional and can be a folder or a single game. Files and folders can also be dropped on the window. The last folder is remembered in `~/.config/selfmat-nes/settings.properties`.
+The path is optional and can be a folder or a single game. A folder joins the library and a game starts right away.
+
+The library can have several folders. Press O to add one with the file explorer of the system, or Esc for the menu, where you can also open a single game, remove a folder and look for new games. Files and folders can be dropped on the window too. The folders are remembered in `~/.config/selfmat-nes/settings.properties`.
 
 The library plays the selected game silently as its own preview. Press Enter to play it with sound.
 
@@ -95,7 +97,7 @@ Games for the Zapper need the light gun in the second port, which *Controls* swa
 | F10 | Debugger |
 | F12 | Screenshot, saved in the pictures folder |
 | F11 | Fullscreen |
-| O | Choose a folder (library only) |
+| O | Add a folder (library only) |
 
 ### Pictures, sound, saves and cheats
 
