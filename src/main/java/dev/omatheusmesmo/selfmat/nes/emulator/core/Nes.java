@@ -53,6 +53,7 @@ public final class Nes {
             cpu.setIrqLine(mapper.irqPending() || bus.apu().irqPending());
             ppu.clock();
             bus.apu().clock();
+            mapper.clock();
             cpu.clock();
             cpuCycles++;
         } else {
