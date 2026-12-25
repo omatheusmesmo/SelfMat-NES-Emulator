@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.konami;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
+
 /**
  * The three extra channels of the VRC6: two pulse waves and a sawtooth, added by a linear 6-bit converter.
  */
@@ -63,6 +65,14 @@ final class Vrc6Audio {
         return (pulse1.output() + pulse2.output() + saw.output()) * LEVEL_PER_STEP;
     }
 
+    void sync(StateStream state) {
+        pulse1.sync(state);
+        pulse2.sync(state);
+        saw.sync(state);
+        halted = state.sync(halted);
+        periodShift = state.sync(periodShift);
+    }
+
     private abstract static class Channel {
 
         private int period;
@@ -103,6 +113,12 @@ final class Vrc6Audio {
         final boolean isEnabled() {
             return enabled;
         }
+
+        void sync(StateStream state) {
+            period = state.sync(period);
+            divider = state.sync(divider);
+            enabled = state.sync(enabled);
+        }
     }
 
     private static final class Pulse extends Channel {
@@ -133,6 +149,15 @@ final class Vrc6Audio {
 
         int output() {
             return isEnabled() && (constant || step <= duty) ? volume : 0;
+        }
+
+        @Override
+        void sync(StateStream state) {
+            super.sync(state);
+            volume = state.sync(volume);
+            duty = state.sync(duty);
+            constant = state.sync(constant);
+            step = state.sync(step);
         }
     }
 
@@ -170,6 +195,14 @@ final class Vrc6Audio {
 
         int output() {
             return accumulator >> 3;
+        }
+
+        @Override
+        void sync(StateStream state) {
+            super.sync(state);
+            rate = state.sync(rate);
+            step = state.sync(step);
+            accumulator = state.sync(accumulator);
         }
     }
 }

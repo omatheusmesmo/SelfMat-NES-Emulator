@@ -2,6 +2,7 @@ package dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.nintendo;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.MirroringMode;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.BankedMapper;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
 
 /**
  * What the MMC2 and the MMC4 share. Each pattern table has two banks, and the PPU itself switches between them: when it
@@ -76,5 +77,14 @@ abstract class TileLatchMapper extends BankedMapper {
 
     private void showBank(int table) {
         mapChr(table * TABLE_WINDOWS, TABLE_WINDOWS, banks[table][latches[table]]);
+    }
+
+    @Override
+    public void sync(StateStream state) {
+        super.sync(state);
+        for (int[] row : banks) {
+            state.sync(row);
+        }
+        state.sync(latches);
     }
 }

@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.nintendo;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.MMC3Mapper;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
 
 /**
  * Mapper 119: an MMC3 with both pattern ROM and pattern RAM. One bit of the bank number chooses between them.
@@ -34,5 +35,11 @@ public class TqRomMapper extends MMC3Mapper {
 
     private int ramIndex(int address) {
         return (chrBank(address >> 10) * BANK_SIZE | address & (BANK_SIZE - 1)) % chrRam.length;
+    }
+
+    @Override
+    public void sync(StateStream state) {
+        super.sync(state);
+        state.sync(chrRam);
     }
 }

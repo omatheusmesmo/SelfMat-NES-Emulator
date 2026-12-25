@@ -2,6 +2,7 @@ package dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.konami;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.MirroringMode;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.BankedMapper;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
 
 /**
  * Mappers 24 and 26: the VRC6, used by Akumajou Densetsu, the Japanese Castlevania III. The two boards differ in the
@@ -80,5 +81,12 @@ public class Vrc6Mapper extends BankedMapper {
     @Override
     public boolean irqPending() {
         return irq.pending();
+    }
+
+    @Override
+    public void sync(StateStream state) {
+        super.sync(state);
+        irq.sync(state);
+        audio.sync(state);
     }
 }

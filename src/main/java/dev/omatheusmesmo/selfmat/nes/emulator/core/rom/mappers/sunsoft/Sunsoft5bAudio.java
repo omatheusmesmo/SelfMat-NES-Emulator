@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.sunsoft;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
+
 import java.util.Arrays;
 
 /**
@@ -133,6 +135,19 @@ final class Sunsoft5bAudio {
         return (register & ENVELOPE_VOLUME) != 0 ? envelope.level() : (register & 0x0F) * 2 + 1;
     }
 
+    void sync(StateStream state) {
+        state.sync(registers);
+        state.sync(toneCounters);
+        state.sync(tones);
+        envelope.sync(state);
+        selected = state.sync(selected);
+        writable = state.sync(writable);
+        cycle = state.sync(cycle);
+        noiseCounter = state.sync(noiseCounter);
+        noise = state.sync(noise);
+        level = state.sync(level);
+    }
+
     /**
      * A ramp of 32 levels that can repeat, bounce or stop, depending on four bits.
      */
@@ -180,6 +195,16 @@ final class Sunsoft5bAudio {
                 return continues && rising != alternates ? MAX_LEVEL : 0;
             }
             return rising ? step : MAX_LEVEL - step;
+        }
+
+        void sync(StateStream state) {
+            continues = state.sync(continues);
+            alternates = state.sync(alternates);
+            holds = state.sync(holds);
+            rising = state.sync(rising);
+            finished = state.sync(finished);
+            counter = state.sync(counter);
+            step = state.sync(step);
         }
     }
 }

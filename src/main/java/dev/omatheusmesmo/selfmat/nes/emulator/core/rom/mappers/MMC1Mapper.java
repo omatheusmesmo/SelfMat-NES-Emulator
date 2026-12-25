@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.MirroringMode;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
 
 /**
  * Implements Mapper 1 (MMC1).
@@ -191,5 +192,21 @@ public class MMC1Mapper extends Mapper {
             chrBankOffset0 = (chrBank0Register * CHR_4K_BANK_SIZE_BYTES);
             chrBankOffset1 = (chrBank1Register * CHR_4K_BANK_SIZE_BYTES);
         }
+    }
+
+    @Override
+    public void sync(StateStream state) {
+        super.sync(state);
+        shiftRegister = state.sync(shiftRegister);
+        writeCount = state.sync(writeCount);
+        controlRegister = state.sync(controlRegister);
+        chrBank0Register = state.sync(chrBank0Register);
+        chrBank1Register = state.sync(chrBank1Register);
+        prgBankRegister = state.sync(prgBankRegister);
+        prgBankOffset0 = state.sync(prgBankOffset0);
+        prgBankOffset1 = state.sync(prgBankOffset1);
+        chrBankOffset0 = state.sync(chrBankOffset0);
+        chrBankOffset1 = state.sync(chrBankOffset1);
+        prgRamEnabled = state.sync(prgRamEnabled);
     }
 }

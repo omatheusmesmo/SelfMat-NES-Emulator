@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
+
 /**
  * Base for boards that slide windows of cartridge memory in front of the CPU and the PPU: four windows of 8 KB of
  * program ROM and eight windows of 1 KB of pattern data. Subclasses only decide which bank each window shows.
@@ -87,5 +89,12 @@ public abstract class BankedMapper extends Mapper {
         if (isChrRam) {
             chrData[chrOffsets[address >> 10] + (address & (CHR_WINDOW_SIZE - 1))] = data;
         }
+    }
+
+    @Override
+    public void sync(StateStream state) {
+        super.sync(state);
+        state.sync(prgOffsets);
+        state.sync(chrOffsets);
     }
 }

@@ -42,10 +42,13 @@ Games with a battery keep their progress in a `.sav` file next to the ROM. It ho
 
 The first gamepad to connect belongs to player 1 and the next one to player 2, and both can come and go while a game runs. If one is unplugged the game pauses. Controllers that SDL does not recognize get a generic layout.
 
+**Save states** keep a moment of any game. The pause menu shows a picture of each of the five slots, and F5 and F8 save and load the last one used. A game that is closed can be continued from *Last session*. The files are next to the ROM.
+
 Every button can be changed for each player under *Controls* in the pause menu.
 
 | Keyboard | Anywhere |
 |---|---|
+| F5 / F8 | Save / load state |
 | C | CRT effect on or off |
 | F11 | Fullscreen |
 | O | Choose a folder (library only) |

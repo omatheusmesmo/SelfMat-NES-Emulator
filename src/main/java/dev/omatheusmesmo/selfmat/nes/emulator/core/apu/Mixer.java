@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.apu;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
+
 /**
  * Combines the channels with the formula of the console's nonlinear mixer. It runs on every CPU cycle while the
  * channels change far less often, so the slow divisions are only done for new inputs.
@@ -33,5 +35,10 @@ final class Mixer {
     private static double othersLevel(int triangle, int noise, int dmc) {
         double others = triangle / 8227.0 + noise / 12241.0 + dmc / 22638.0;
         return others == 0 ? 0 : 159.79 / (1 / others + 100);
+    }
+
+    void sync(StateStream state) {
+        othersInput = state.sync(othersInput);
+        othersLevel = state.sync(othersLevel);
     }
 }

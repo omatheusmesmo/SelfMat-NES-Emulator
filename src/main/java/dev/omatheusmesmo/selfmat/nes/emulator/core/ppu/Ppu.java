@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.ppu;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
+
 import java.util.Arrays;
 
 /**
@@ -467,5 +469,34 @@ public class Ppu {
     private void incrementVramAddress() {
         vramAddress = (vramAddress + (isSet(control, CONTROL_VERTICAL_INCREMENT) ? 32 : 1)) & 0x7FFF;
         bus.announce(vramAddress, totalDots);
+    }
+
+    public void sync(StateStream state) {
+        bus.sync(state);
+        sprites.sync(state);
+        dot = state.sync(dot);
+        scanline = state.sync(scanline);
+        frameCount = state.sync(frameCount);
+        totalDots = state.sync(totalDots);
+        control = state.sync(control);
+        mask = state.sync(mask);
+        status = state.sync(status);
+        oamAddress = state.sync(oamAddress);
+        readBuffer = state.sync(readBuffer);
+        ioLatch = state.sync(ioLatch);
+        vblankSuppressed = state.sync(vblankSuppressed);
+        skipLastDot = state.sync(skipLastDot);
+        vramAddress = state.sync(vramAddress);
+        pendingAddress = state.sync(pendingAddress);
+        fineX = state.sync(fineX);
+        secondWrite = state.sync(secondWrite);
+        nextTile = state.sync(nextTile);
+        nextPalette = state.sync(nextPalette);
+        nextPatternLow = state.sync(nextPatternLow);
+        nextPatternHigh = state.sync(nextPatternHigh);
+        patternShiftLow = state.sync(patternShiftLow);
+        patternShiftHigh = state.sync(patternShiftHigh);
+        paletteShiftLow = state.sync(paletteShiftLow);
+        paletteShiftHigh = state.sync(paletteShiftHigh);
     }
 }

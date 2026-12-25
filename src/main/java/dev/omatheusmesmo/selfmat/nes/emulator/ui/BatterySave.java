@@ -3,7 +3,6 @@ package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -33,9 +32,7 @@ final class BatterySave implements AutoCloseable {
     }
 
     static Path fileFor(Path rom) {
-        String name = rom.getFileName().toString();
-        int dot = name.lastIndexOf('.');
-        return rom.resolveSibling((dot > 0 ? name.substring(0, dot) : name) + EXTENSION);
+        return SafeFile.nextTo(rom, EXTENSION);
     }
 
     /**
@@ -66,15 +63,10 @@ final class BatterySave implements AutoCloseable {
         writer.close();
     }
 
-    /**
-     * Replaces the file in one step, so a crash in the middle leaves the previous save intact. A failure is
-     * forgotten, so the next store tries again.
-     */
+    /** A failure is forgotten, so the next store tries again. */
     private void write(byte[] snapshot) {
-        Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
         try {
-            Files.write(temporary, snapshot);
-            Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
+            SafeFile.write(file, snapshot);
         } catch (IOException e) {
             stored = null;
             System.err.println("Could not save the game to " + file + ": " + e.getMessage());

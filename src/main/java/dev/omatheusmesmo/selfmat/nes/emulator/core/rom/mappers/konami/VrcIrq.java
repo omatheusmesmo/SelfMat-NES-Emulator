@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.konami;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
+
 /**
  * The interrupt counter that Konami put in the VRC4 and later chips. It counts up from a latch and asks for an
  * interrupt when it overflows. It can count CPU cycles, or scanlines without looking at the PPU: a scanline has 341
@@ -82,5 +84,15 @@ final class VrcIrq {
         } else {
             counter++;
         }
+    }
+
+    void sync(StateStream state) {
+        latch = state.sync(latch);
+        counter = state.sync(counter);
+        prescaler = state.sync(prescaler);
+        enabled = state.sync(enabled);
+        enabledAfterAcknowledge = state.sync(enabledAfterAcknowledge);
+        cycleMode = state.sync(cycleMode);
+        pending = state.sync(pending);
     }
 }

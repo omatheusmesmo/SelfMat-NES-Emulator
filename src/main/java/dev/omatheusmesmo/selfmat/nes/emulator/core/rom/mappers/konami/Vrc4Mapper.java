@@ -2,6 +2,7 @@ package dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.konami;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.MirroringMode;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.BankedMapper;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
 
 /**
  * Mappers 21, 22, 23 and 25: the VRC4 and the simpler VRC2, used by Contra, Gradius II and others in Japan. Konami
@@ -133,5 +134,14 @@ public class Vrc4Mapper extends BankedMapper {
     @Override
     public boolean irqPending() {
         return irq.pending();
+    }
+
+    @Override
+    public void sync(StateStream state) {
+        super.sync(state);
+        irq.sync(state);
+        state.sync(patternBanks);
+        programBank = state.sync(programBank);
+        programLayoutSwapped = state.sync(programLayoutSwapped);
     }
 }

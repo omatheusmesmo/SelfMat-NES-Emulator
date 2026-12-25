@@ -5,6 +5,7 @@ import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Controller;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.PpuBus;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.ICartridge;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
 
 /**
  * The Bus connects all components of the NES (CPU, RAM, PPU, APU, Cartridge).
@@ -170,5 +171,11 @@ public class Bus {
                 cartridge.cpuWrite(address, data);
                 break;
         }
+    }
+
+    public void sync(StateStream state) {
+        state.sync(cpuRam);
+        apu.sync(state);
+        stallCycles = state.sync(stallCycles);
     }
 }

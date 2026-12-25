@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.MirroringMode;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
 
 /**
  * Implements Mapper 4 (MMC3).
@@ -258,5 +259,26 @@ public class MMC3Mapper extends Mapper {
     @Override
     public boolean irqPending() {
         return irqPending;
+    }
+
+    @Override
+    public void sync(StateStream state) {
+        super.sync(state);
+        state.sync(chrBankRegisters);
+        state.sync(prgBankRegisters);
+        bankSelectRegister = state.sync(bankSelectRegister);
+        prgBankMode = state.sync(prgBankMode);
+        chrInversionMode = state.sync(chrInversionMode);
+        state.sync(prgBankOffsets);
+        state.sync(chrBankOffsets);
+        irqCounter = state.sync(irqCounter);
+        irqLatchValue = state.sync(irqLatchValue);
+        irqEnabled = state.sync(irqEnabled);
+        irqPending = state.sync(irqPending);
+        irqReloadFlag = state.sync(irqReloadFlag);
+        a12High = state.sync(a12High);
+        a12LowSince = state.sync(a12LowSince);
+        prgRamEnabled = state.sync(prgRamEnabled);
+        prgRamWriteProtect = state.sync(prgRamWriteProtect);
     }
 }

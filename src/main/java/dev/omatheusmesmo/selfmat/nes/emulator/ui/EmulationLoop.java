@@ -3,7 +3,9 @@ package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.Nes;
 
 import java.util.concurrent.locks.LockSupport;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * Runs a console on its own thread at the NTSC frame rate. The console is only touched by that thread, so
@@ -22,7 +24,7 @@ final class EmulationLoop {
 
     private volatile boolean running = true;
     private volatile boolean paused;
-    private volatile boolean resetRequested;
+    private final ReentrantLock console = new ReentrantLock(true);
 
     /**
      * @param onFrame Receives the console after each frame, on the emulation thread, to take its picture and sound.
@@ -43,8 +45,16 @@ final class EmulationLoop {
         this.paused = paused;
     }
 
-    void requestReset() {
-        resetRequested = true;
+    /**
+     * Uses the console from another thread, between two frames.
+     */
+    <T> T withConsole(Function<Nes, T> action) {
+        console.lock();
+        try {
+            return action.apply(nes);
+        } finally {
+            console.unlock();
+        }
     }
 
     /**
@@ -63,19 +73,20 @@ final class EmulationLoop {
         try {
             long deadline = System.nanoTime();
             while (running) {
-                if (resetRequested) {
-                    resetRequested = false;
-                    nes.reset();
-                }
                 if (!paused) {
-                    nes.runFrame();
-                    onFrame.accept(nes);
+                    withConsole(this::runFrame);
                 }
                 deadline = waitForNextFrame(deadline);
             }
         } catch (RuntimeException e) {
             onFailure.accept(e);
         }
+    }
+
+    private Void runFrame(Nes nes) {
+        nes.runFrame();
+        onFrame.accept(nes);
+        return null;
     }
 
     /**

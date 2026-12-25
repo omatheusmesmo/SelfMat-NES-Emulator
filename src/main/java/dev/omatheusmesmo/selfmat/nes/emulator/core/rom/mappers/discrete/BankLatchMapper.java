@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.discrete;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.Mapper;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
 
 /**
  * Base of the boards built from discrete logic chips. They have a single register: any write to
@@ -81,5 +82,13 @@ abstract class BankLatchMapper extends Mapper {
 
     final void selectChr8k(int bank) {
         chrOffset = bank * CHR_BANK_SIZE_BYTES;
+    }
+
+    @Override
+    public void sync(StateStream state) {
+        super.sync(state);
+        lowerPrgOffset = state.sync(lowerPrgOffset);
+        upperPrgOffset = state.sync(upperPrgOffset);
+        chrOffset = state.sync(chrOffset);
     }
 }

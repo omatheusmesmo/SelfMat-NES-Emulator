@@ -7,6 +7,7 @@ import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Speaker;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Window;
 
 import java.io.IOException;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -24,6 +25,7 @@ public final class App {
     private static final String TITLE = "SelfMat NES";
     private static final int ROWS_PER_PAGE = 8;
     private static final double PREVIEW_DELAY_SECONDS = 0.25;
+    private static final double NOTICE_SECONDS = 2;
     private static final double MAX_STEP_SECONDS = 0.1;
     private static final double NANOS_PER_SECOND = 1e9;
 
@@ -39,6 +41,9 @@ public final class App {
     private Mode mode = Mode.LIBRARY;
     private final Deque<Menu> menus = new ArrayDeque<>();
     private Capture capture;
+    private int slot = StateSlots.LAST_SESSION + 1;
+    private String notice = "";
+    private double noticeSeconds;
     private GameSession session;
     private String failure;
     private double untilPreview;
@@ -97,6 +102,7 @@ public final class App {
      * Advances the interface and draws it once.
      */
     void frame(double seconds) {
+        noticeSeconds -= seconds;
         if (mode == Mode.LIBRARY && session == null && failure == null) {
             untilPreview -= seconds;
             if (untilPreview <= 0) {
@@ -176,6 +182,15 @@ public final class App {
         return failure;
     }
 
+    /** @return A message about what just happened. */
+    String notice() {
+        return notice;
+    }
+
+    boolean isNoticeVisible() {
+        return noticeSeconds > 0;
+    }
+
     boolean crt() {
         return settings.crt();
     }
@@ -184,6 +199,8 @@ public final class App {
         switch (command) {
             case FULLSCREEN -> window.toggleFullscreen();
             case TOGGLE_CRT -> settings.setCrt(!settings.crt());
+            case SAVE_STATE -> saveState(slot);
+            case LOAD_STATE -> loadState(slot);
             default -> {
                 if (mode == Mode.LIBRARY) {
                     executeInLibrary(command);
@@ -192,6 +209,39 @@ public final class App {
                 }
             }
         }
+    }
+
+    /** Saves the game and goes back to it. The slot becomes the one that the shortcut keys use. */
+    void saveState(int target) {
+        useState(target, "Saved in slot " + target, session -> session.saveState(target));
+    }
+
+    void loadState(int target) {
+        String done = target == StateSlots.LAST_SESSION ? "Back to the last session" : "Loaded slot " + target;
+        useState(target, done, session -> session.loadState(target));
+    }
+
+    private void useState(int target, String done, StateAction action) {
+        if (mode == Mode.LIBRARY) {
+            return;
+        }
+        try {
+            action.apply(session);
+            slot = Math.max(target, StateSlots.LAST_SESSION + 1);
+            announce(done);
+            if (mode == Mode.PAUSED) {
+                resume();
+            }
+        } catch (NoSuchFileException e) {
+            announce("Slot " + target + " is empty");
+        } catch (IOException e) {
+            announce(String.valueOf(e.getMessage()));
+        }
+    }
+
+    private void announce(String message) {
+        notice = message;
+        noticeSeconds = NOTICE_SECONDS;
     }
 
     private void executeInLibrary(Command command) {
@@ -235,15 +285,21 @@ public final class App {
     void closeMenu() {
         menus.pop();
         if (menus.isEmpty()) {
-            mode = Mode.PLAYING;
-            inputs.releaseAll();
-            session.setPaused(false);
+            resume();
         }
+    }
+
+    private void resume() {
+        menus.clear();
+        capture = null;
+        mode = Mode.PLAYING;
+        inputs.releaseAll();
+        session.setPaused(false);
     }
 
     void restart() {
         session.reset();
-        closeMenu();
+        resume();
     }
 
     void leaveGame() {
@@ -364,6 +420,10 @@ public final class App {
             session.stop();
             session = null;
         }
+    }
+
+    private interface StateAction {
+        void apply(GameSession session) throws IOException;
     }
 
     private record Capture(int player, Bindings.Device device, Button button) {

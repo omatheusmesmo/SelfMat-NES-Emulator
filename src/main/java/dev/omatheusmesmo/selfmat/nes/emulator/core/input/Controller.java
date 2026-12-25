@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.input;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
+
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -43,5 +45,10 @@ public final class Controller {
         int bit = shiftRegister & 1;
         shiftRegister = shiftRegister >> 1 | REPORT_AFTER_LAST_BUTTON;
         return bit;
+    }
+
+    public void sync(StateStream state) {
+        shiftRegister = state.sync(shiftRegister);
+        strobe = state.sync(strobe);
     }
 }

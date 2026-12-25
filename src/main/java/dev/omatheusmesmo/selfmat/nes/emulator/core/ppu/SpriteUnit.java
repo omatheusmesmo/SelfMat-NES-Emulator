@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.ppu;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
+
 import java.util.Arrays;
 
 /**
@@ -131,5 +133,11 @@ final class SpriteUnit {
         int table = (tile & 1) * 0x1000;
         int half = row < 8 ? tile & 0xFE : tile | 1;
         return table + half * 16 + (row & 7);
+    }
+
+    void sync(StateStream state) {
+        state.sync(oam);
+        state.sync(line);
+        state.sync(fetchedAddresses);
     }
 }

@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.apu;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
+
 /**
  * Silences a channel after a programmed duration, counted in half frames.
  */
@@ -64,5 +66,13 @@ final class LengthCounter {
 
     boolean isActive() {
         return remaining > 0 || pendingLoad != NOTHING;
+    }
+
+    void sync(StateStream state) {
+        enabled = state.sync(enabled);
+        halted = state.sync(halted);
+        nextHalted = state.sync(nextHalted);
+        remaining = state.sync(remaining);
+        pendingLoad = state.sync(pendingLoad);
     }
 }

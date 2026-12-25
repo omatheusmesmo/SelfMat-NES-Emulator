@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.apu;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
+
 /**
  * Converts the APU output, one level per CPU cycle, to signed 16-bit audio at the host sample rate.
  * Each sample is the average of the levels it spans, which attenuates the harmonics that would otherwise
@@ -56,5 +58,13 @@ final class SampleBuffer {
             samples[count] = (short) Math.clamp(output * AMPLITUDE, Short.MIN_VALUE, Short.MAX_VALUE);
             count++;
         }
+    }
+
+    void sync(StateStream state) {
+        phase = state.sync(phase);
+        sum = state.sync(sum);
+        summed = state.sync(summed);
+        previousInput = state.sync(previousInput);
+        previousOutput = state.sync(previousOutput);
     }
 }

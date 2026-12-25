@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.apu;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
+
 /**
  * The noise channel: a 15-bit linear feedback shift register with a volume envelope.
  */
@@ -67,5 +69,14 @@ final class NoiseChannel {
 
     int output() {
         return length.isActive() && (shiftRegister & 1) == 0 ? envelope.volume() : 0;
+    }
+
+    void sync(StateStream state) {
+        length.sync(state);
+        envelope.sync(state);
+        shiftRegister = state.sync(shiftRegister);
+        shortMode = state.sync(shortMode);
+        period = state.sync(period);
+        timer = state.sync(timer);
     }
 }
