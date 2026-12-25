@@ -1,95 +1,19 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers;
 
-import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.InesImage;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.nio.file.Path;
 
 import static dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.MirroringMode.HORIZONTAL;
 import static dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.MirroringMode.SINGLE_SCREEN_UPPER;
 import static dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.MirroringMode.VERTICAL;
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Checks the boards with chips of several makers against their documented registers. PRG bytes hold their 8 KB bank
- * number and CHR bytes their 1 KB bank number, in cartridges of 256 KB of program and 128 KB of patterns.
- */
-class InterruptBoardsTest {
-
-    private static final int PRG_UNITS = 16;
-    private static final int CHR_UNITS = 16;
-    private static final int NEVER = -1;
-    private static final int DOTS_PER_SCANLINE = 341;
-
-    @TempDir
-    Path directory;
-
-    private Mapper mapper;
-    private long dot;
-
-    private void load(int number) throws IOException {
-        load(number, CHR_UNITS);
-    }
-
-    private void load(int number, int chrUnits) throws IOException {
-        mapper = InesImage.load(directory, PRG_UNITS, chrUnits, (number & 0x0F) << 4, number & 0xF0).getMapper();
-    }
-
-    private void write(int address, int... values) {
-        for (int value : values) {
-            mapper.cpuWrite(address, (byte) value);
-        }
-    }
-
-    private void assertPrg(int... banks) {
-        int[] shown = new int[4];
-        for (int window = 0; window < shown.length; window++) {
-            shown[window] = mapper.cpuRead(0x8000 + window * 0x2000);
-        }
-        assertArrayEquals(banks, shown);
-    }
-
-    private void assertChr(int... banks) {
-        int[] shown = new int[8];
-        for (int window = 0; window < shown.length; window++) {
-            shown[window] = mapper.ppuRead(window * 0x400);
-        }
-        assertArrayEquals(banks, shown);
-    }
-
-    /** @return How many CPU cycles pass until the interrupt. */
-    private int cyclesUntilIrq(int limit) {
-        for (int cycle = 1; cycle <= limit; cycle++) {
-            mapper.clock();
-            if (mapper.irqPending()) {
-                return cycle;
-            }
-        }
-        return NEVER;
-    }
-
-    /** Does what the PPU does in a scanline: reads the background from one table and then the sprites from the other. */
-    private void scanline() {
-        mapper.onPpuAddress(0x0000, dot);
-        mapper.onPpuAddress(0x1000, dot + 260);
-        dot += DOTS_PER_SCANLINE;
-    }
-
-    private int scanlinesUntilIrq(int limit, int cyclesAfterEach) {
-        for (int line = 1; line <= limit; line++) {
-            scanline();
-            if (cyclesUntilIrq(cyclesAfterEach) != NEVER) {
-                return line;
-            }
-        }
-        return NEVER;
-    }
+/** Checks the boards with chips of several makers against their documented registers. */
+class InterruptBoardsTest extends BoardTest {
 
     @Test
     @DisplayName("VRC1 keeps the highest bit of its pattern banks in the mirroring register")

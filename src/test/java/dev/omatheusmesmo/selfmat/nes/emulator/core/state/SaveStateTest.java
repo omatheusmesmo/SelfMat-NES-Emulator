@@ -39,7 +39,7 @@ class SaveStateTest {
             "SampleBuffer.differences", "SampleBuffer.differenceSum", "SampleBuffer.differenceInput",
             "SampleBuffer.differenceOutput", "Apu.mutedChannels", "Controller.pressed",
             "Controller.turbo", "Controller.turboDown", "Mapper.prgRomData", "Mapper.submapper", "Unrom512Mapper.choosesNametable",
-            "Zapper.aim",
+            "Zapper.aim", "Namco163Audio.scale",
             "NoiseChannel.periods", "DmcChannel.periods");
 
     @TempDir
@@ -141,7 +141,12 @@ class SaveStateTest {
                         continue;
                     }
                     boolean isValue = field.getType().isPrimitive() || value instanceof Enum;
-                    if (value.getClass().isArray() || isValue && !Modifier.isFinal(field.getModifiers())) {
+                    if (value instanceof Object[] parts && parts.length > 0 && parts[0] != null
+                            && parts[0].getClass().getName().startsWith(OWN_PACKAGE) && !(parts[0] instanceof Enum)) {
+                        for (Object part : parts) {
+                            visit(part, seen, visitor, chrUnits);
+                        }
+                    } else if (value.getClass().isArray() || isValue && !Modifier.isFinal(field.getModifiers())) {
                         visitor.visit(owner, field);
                     } else if (!isValue && value.getClass().getName().startsWith(OWN_PACKAGE) && !value.getClass().isRecord()
                             && !value.getClass().isSynthetic()) {

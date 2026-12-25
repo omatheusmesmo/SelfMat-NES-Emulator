@@ -124,19 +124,20 @@ The font atlas and the compiled shaders are committed under `src/main/resources/
 |---|---|
 | Nintendo | 0 (NROM), 1 (MMC1), 4 (MMC3), 5 (MMC5), 9 (MMC2), 10 (MMC4), 118 (TxSROM), 119 (TQROM), 206 (DxROM) |
 | Standard logic | 2 (UxROM), 3 (CNROM), 7 (AxROM), 34 (BNROM and NINA-001), 66 (GxROM), 94, 180, 185 |
-| Konami | 21, 22, 23 and 25 (VRC2 and VRC4), 24 and 26 (VRC6), 73 (VRC3), 75 (VRC1) |
+| Konami | 21, 22, 23 and 25 (VRC2 and VRC4), 24 and 26 (VRC6), 73 (VRC3), 75 (VRC1), 85 (VRC7, with its FM sound) |
+| Namco | 19 (Namco 163, with its sound), 76, 88, 95, 154, 210 |
 | Sunsoft | 67, 68, 69 (FME-7), 89, 93, 184 |
 | Taito | 33, 48, 80, 82, 207 |
 | Irem | 32, 65, 97 |
 | Jaleco | 18, 72, 78, 86, 87, 92, 101, 140 |
-| Bandai | 70, 152 |
+| Bandai | 16, 70, 152, 153, 159 |
 | Tengen | 64 (RAMBO-1) |
 | Without license | 11 (Color Dreams), 38, 71 and 232 (Camerica), 79, 113, 146 |
 | Homebrew | 28 (Action 53), 30 (UNROM 512, without its own saves) |
 
 - **Consoles**: NTSC, PAL and Dendy. The header of the ROM or a tag in its name, such as `(Europe)`, decides which one to use, and the pause menu changes it for that game.
 - **ROM formats**: iNES and NES 2.0, which also tells the size of the memories and the exact board.
-- **Cartridge sound**: the extra channels of the VRC6, the Sunsoft 5B and the MMC5.
+- **Cartridge sound**: the extra channels of the VRC6, the VRC7, the Namco 163, the Sunsoft 5B and the MMC5.
 
 The boards are checked with [Holy Mapperel](https://github.com/pinobatch/holy-mapperel) by Damian Yerrick, whose test cartridges are in `src/test/resources` under the zlib license. It covers mappers 0 to 4, 7, 9 to 11, 28, 34, 66, 69, 78, 118 and 180. The others are checked against their documentation, with tests of each register.
 
@@ -199,7 +200,7 @@ Developing an NES emulator in Java is a challenging task that requires mastering
 
 Copyright 2025 Matheus Oliveira
 
-Licensed under the [Apache License, Version 2.0](LICENSE).
+Licensed under the [Apache License, Version 2.0](LICENSE). The works of other people in it are in the [third-party notices](THIRD-PARTY-NOTICES.md).
 
 Two bundled items belong to other people and keep their own terms:
 
