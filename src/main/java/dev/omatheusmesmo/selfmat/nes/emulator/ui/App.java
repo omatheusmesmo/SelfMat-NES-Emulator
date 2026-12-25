@@ -1,7 +1,6 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Apu;
-import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Button;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Event;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Speaker;
@@ -173,7 +172,9 @@ public final class App {
             case Event.FileDropped dropped -> open(dropped.path());
         }
         if (mode == Mode.PLAYING) {
-            session.hold(inputs.buttons(0), inputs.buttons(1));
+            for (int player = 0; player < Bindings.PLAYERS; player++) {
+                session.hold(player, inputs.buttons(player), inputs.turboButtons(player));
+            }
             speed = Controls.speed(inputs);
             session.setSpeed(speed);
         }
@@ -366,9 +367,9 @@ public final class App {
         showLibrary();
     }
 
-    /** Waits for the key or gamepad button that will play a console button. */
-    void capture(int player, Bindings.Device device, Button button) {
-        capture = new Capture(player, device, button);
+    /** Waits for the key or gamepad button that will do what the control does. */
+    void capture(int player, Bindings.Device device, Control control) {
+        capture = new Capture(player, device, control);
     }
 
     /**
@@ -422,8 +423,8 @@ public final class App {
         }
     }
 
-    boolean isCapturing(int player, Bindings.Device device, Button button) {
-        return new Capture(player, device, button).equals(capture);
+    boolean isCapturing(int player, Bindings.Device device, Control control) {
+        return new Capture(player, device, control).equals(capture);
     }
 
     /**
@@ -442,7 +443,7 @@ public final class App {
 
     private void bind(Bindings.Device device, int code) {
         if (capture.device() == device) {
-            bindings.bind(capture.player(), device, capture.button(), code);
+            bindings.bind(capture.player(), device, capture.control(), code);
             for (int player = 0; player < Bindings.PLAYERS; player++) {
                 settings.setControls(player, device, bindings.format(player, device));
             }
@@ -538,6 +539,6 @@ public final class App {
         void apply(GameSession session) throws IOException;
     }
 
-    private record Capture(int player, Bindings.Device device, Button button) {
+    private record Capture(int player, Bindings.Device device, Control control) {
     }
 }

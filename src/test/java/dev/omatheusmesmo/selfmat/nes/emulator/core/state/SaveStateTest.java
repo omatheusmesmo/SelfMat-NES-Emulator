@@ -37,7 +37,8 @@ class SaveStateTest {
 
     /** Outputs that the next frame replaces, inputs from outside, and contents of the ROM. */
     private static final Set<String> NOT_STATE = Set.of(
-            "Ppu.frameBuffer", "SampleBuffer.samples", "SampleBuffer.count", "Controller.pressed", "Mapper.prgRomData");
+            "Ppu.frameBuffer", "SampleBuffer.samples", "SampleBuffer.count", "Controller.pressed",
+            "Controller.turbo", "Controller.turboDown", "Mapper.prgRomData");
 
     @TempDir
     Path directory;

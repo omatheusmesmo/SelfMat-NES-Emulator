@@ -1,7 +1,5 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
-import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Button;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -38,16 +36,16 @@ final class Bindings {
 
     private static final String FIRST_KEYBOARD = "A=27 B=29 SELECT=42 START=40 UP=82 DOWN=81 LEFT=80 RIGHT=79";
     private static final String SECOND_KEYBOARD = "A=11 B=10 SELECT=23 START=28 UP=26 DOWN=22 LEFT=4 RIGHT=7";
-    private static final String GAMEPAD = "A=1 B=0 SELECT=4 START=6 UP=11 DOWN=12 LEFT=13 RIGHT=14";
+    private static final String GAMEPAD = "A=1 B=0 TURBO_A=10 TURBO_B=2 SELECT=4 START=6 UP=11 DOWN=12 LEFT=13 RIGHT=14";
 
     /** The left stick is a second D-pad, except for the directions that the user gave to another button. */
-    private static final Map<Integer, Button> STICK = Map.of(
-            PadCode.LEFT_STICK_UP, Button.UP,
-            PadCode.LEFT_STICK_DOWN, Button.DOWN,
-            PadCode.LEFT_STICK_LEFT, Button.LEFT,
-            PadCode.LEFT_STICK_RIGHT, Button.RIGHT);
+    private static final Map<Integer, Control> STICK = Map.of(
+            PadCode.LEFT_STICK_UP, Control.UP,
+            PadCode.LEFT_STICK_DOWN, Control.DOWN,
+            PadCode.LEFT_STICK_LEFT, Control.LEFT,
+            PadCode.LEFT_STICK_RIGHT, Control.RIGHT);
 
-    private final Map<Slot, Map<Integer, Button>> buttons = new LinkedHashMap<>();
+    private final Map<Slot, Map<Integer, Control>> controls = new LinkedHashMap<>();
 
     Bindings() {
         for (int player = 0; player < PLAYERS; player++) {
@@ -57,41 +55,41 @@ final class Bindings {
         }
     }
 
-    Optional<Button> key(int player, int scancode) {
+    Optional<Control> key(int player, int scancode) {
         return Optional.ofNullable(of(player, Device.KEYBOARD).get(scancode));
     }
 
-    Optional<Button> pad(int player, int code) {
-        Button button = of(player, Device.GAMEPAD).get(code);
-        return Optional.ofNullable(button == null ? STICK.get(code) : button);
+    Optional<Control> pad(int player, int code) {
+        Control control = of(player, Device.GAMEPAD).get(code);
+        return Optional.ofNullable(control == null ? STICK.get(code) : control);
     }
 
     boolean usesKey(int scancode) {
         return key(0, scancode).isPresent() || key(1, scancode).isPresent();
     }
 
-    Optional<Integer> codeOf(int player, Device device, Button button) {
+    Optional<Integer> codeOf(int player, Device device, Control control) {
         return of(player, device).entrySet().stream()
-                .filter(entry -> entry.getValue() == button).map(Map.Entry::getKey).findFirst();
+                .filter(entry -> entry.getValue() == control).map(Map.Entry::getKey).findFirst();
     }
 
     /**
-     * Gives a key or gamepad button to a console button, taking it from the one that had it. The keyboard is shared,
+     * Gives a key or gamepad button to a control, taking it from the one that had it. The keyboard is shared,
      * so a key is also taken from the other player.
      */
-    void bind(int player, Device device, Button button, int code) {
+    void bind(int player, Device device, Control control, int code) {
         if (device == Device.KEYBOARD) {
             for (int other = 0; other < PLAYERS; other++) {
                 of(other, device).remove(code);
             }
         }
-        of(player, device).values().removeIf(button::equals);
-        of(player, device).put(code, button);
+        of(player, device).values().removeIf(control::equals);
+        of(player, device).put(code, control);
     }
 
     void reset(int player, Device device) {
         String defaults = device == Device.GAMEPAD ? GAMEPAD : player == 0 ? FIRST_KEYBOARD : SECOND_KEYBOARD;
-        buttons.put(new Slot(player, device), parse(defaults).orElseThrow());
+        controls.put(new Slot(player, device), parse(defaults).orElseThrow());
     }
 
     /** @return The codes as text, to be read back by {@link #restore}. */
@@ -102,20 +100,20 @@ final class Bindings {
 
     /** Uses the codes of a text, unless it is not valid. */
     void restore(int player, Device device, String text) {
-        parse(text).ifPresent(codes -> buttons.put(new Slot(player, device), codes));
+        parse(text).ifPresent(codes -> controls.put(new Slot(player, device), codes));
     }
 
-    private Map<Integer, Button> of(int player, Device device) {
-        return buttons.get(new Slot(player, device));
+    private Map<Integer, Control> of(int player, Device device) {
+        return controls.get(new Slot(player, device));
     }
 
-    private static Optional<Map<Integer, Button>> parse(String text) {
-        Map<Integer, Button> codes = new LinkedHashMap<>();
+    private static Optional<Map<Integer, Control>> parse(String text) {
+        Map<Integer, Control> codes = new LinkedHashMap<>();
         try {
             for (String part : text.split(" ")) {
                 if (!part.isEmpty()) {
                     int separator = part.indexOf('=');
-                    codes.put(Integer.parseInt(part.substring(separator + 1)), Button.valueOf(part.substring(0, Math.max(0, separator))));
+                    codes.put(Integer.parseInt(part.substring(separator + 1)), Control.valueOf(part.substring(0, Math.max(0, separator))));
                 }
             }
         } catch (IllegalArgumentException e) {

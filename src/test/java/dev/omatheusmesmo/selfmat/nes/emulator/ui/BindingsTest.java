@@ -1,6 +1,5 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
-import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Button;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.Bindings.Device;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,46 +20,46 @@ class BindingsTest {
     @Test
     @DisplayName("a new key replaces the old one")
     void replacesKey() {
-        bindings.bind(0, Device.KEYBOARD, Button.A, KEY_Q);
+        bindings.bind(0, Device.KEYBOARD, Control.A, KEY_Q);
 
-        assertEquals(Optional.of(Button.A), bindings.key(0, KEY_Q));
+        assertEquals(Optional.of(Control.A), bindings.key(0, KEY_Q));
         assertEquals(Optional.empty(), bindings.key(0, KEY_X));
-        assertEquals(Optional.of(KEY_Q), bindings.codeOf(0, Device.KEYBOARD, Button.A));
+        assertEquals(Optional.of(KEY_Q), bindings.codeOf(0, Device.KEYBOARD, Control.A));
     }
 
     @Test
     @DisplayName("a key in use is taken from the other button, and from the other player on the shared keyboard")
     void takesKeyInUse() {
-        bindings.bind(0, Device.KEYBOARD, Button.A, KEY_Z);
-        assertEquals(Optional.empty(), bindings.codeOf(0, Device.KEYBOARD, Button.B));
+        bindings.bind(0, Device.KEYBOARD, Control.A, KEY_Z);
+        assertEquals(Optional.empty(), bindings.codeOf(0, Device.KEYBOARD, Control.B));
 
-        bindings.bind(0, Device.KEYBOARD, Button.B, KEY_H);
-        assertEquals(Optional.empty(), bindings.codeOf(1, Device.KEYBOARD, Button.A));
+        bindings.bind(0, Device.KEYBOARD, Control.B, KEY_H);
+        assertEquals(Optional.empty(), bindings.codeOf(1, Device.KEYBOARD, Control.A));
     }
 
     @Test
     @DisplayName("gamepads are separate: the same button may do something else for each player")
     void gamepadsAreIndependent() {
-        bindings.bind(1, Device.GAMEPAD, Button.A, PadCode.SOUTH);
+        bindings.bind(1, Device.GAMEPAD, Control.A, PadCode.SOUTH);
 
-        assertEquals(Optional.of(Button.A), bindings.pad(1, PadCode.SOUTH));
-        assertEquals(Optional.of(Button.B), bindings.pad(0, PadCode.SOUTH));
+        assertEquals(Optional.of(Control.A), bindings.pad(1, PadCode.SOUTH));
+        assertEquals(Optional.of(Control.B), bindings.pad(0, PadCode.SOUTH));
     }
 
     @Test
     @DisplayName("the stick stays a D-pad when the D-pad changes, unless a direction gets another button")
     void stickFollowsBindings() {
-        bindings.bind(0, Device.GAMEPAD, Button.UP, PadCode.LEFT_SHOULDER);
-        assertEquals(Optional.of(Button.UP), bindings.pad(0, PadCode.LEFT_STICK_UP));
+        bindings.bind(0, Device.GAMEPAD, Control.UP, PadCode.LEFT_SHOULDER);
+        assertEquals(Optional.of(Control.UP), bindings.pad(0, PadCode.LEFT_STICK_UP));
 
-        bindings.bind(0, Device.GAMEPAD, Button.A, PadCode.LEFT_STICK_UP);
-        assertEquals(Optional.of(Button.A), bindings.pad(0, PadCode.LEFT_STICK_UP));
+        bindings.bind(0, Device.GAMEPAD, Control.A, PadCode.LEFT_STICK_UP);
+        assertEquals(Optional.of(Control.A), bindings.pad(0, PadCode.LEFT_STICK_UP));
     }
 
     @Test
     @DisplayName("bindings survive a trip through the settings, and damaged ones are ignored")
     void restoresText() {
-        bindings.bind(0, Device.KEYBOARD, Button.A, KEY_Z);
+        bindings.bind(0, Device.KEYBOARD, Control.A, KEY_Z);
         String text = bindings.format(0, Device.KEYBOARD);
 
         Bindings other = new Bindings();

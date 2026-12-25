@@ -1,6 +1,5 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
-import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Button;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Window;
 
 import java.io.IOException;
@@ -165,10 +164,10 @@ final class GameMenus {
 
     private Menu buttons(String title, int player, Bindings.Device device) {
         Menu menu = new Menu(title.toUpperCase(Locale.ROOT));
-        for (Button button : Button.values()) {
-            Supplier<String> state = () -> app.isCapturing(player, device, button)
-                    ? device.prompt() : describe(player, device, button);
-            menu.add(labelOf(button), state, () -> app.capture(player, device, button));
+        for (Control control : Control.values()) {
+            Supplier<String> state = () -> app.isCapturing(player, device, control)
+                    ? device.prompt() : describe(player, device, control);
+            menu.add(control.label(), state, () -> app.capture(player, device, control));
         }
         return menu
                 .add("Use the defaults", () -> {
@@ -178,16 +177,9 @@ final class GameMenus {
                 .add("Back", app::closeMenu);
     }
 
-    private String describe(int player, Bindings.Device device, Button button) {
-        return bindings.codeOf(player, device, button)
+    private String describe(int player, Bindings.Device device, Control control) {
+        return bindings.codeOf(player, device, control)
                 .map(code -> device == Bindings.Device.KEYBOARD ? Window.keyName(code) : PadCode.nameOf(code))
                 .orElse("Not set");
-    }
-
-    private static String labelOf(Button button) {
-        return switch (button) {
-            case A, B -> button.name();
-            default -> button.name().charAt(0) + button.name().substring(1).toLowerCase(Locale.ROOT);
-        };
     }
 }

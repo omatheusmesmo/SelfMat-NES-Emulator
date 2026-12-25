@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * Turns what is held on the keyboard and on the gamepads into the buttons of the two controllers. The first gamepad
@@ -71,16 +72,20 @@ final class Inputs {
      * out: the original controller cannot press both, and many games misbehave when it happens.
      */
     int buttons(int player) {
-        int buttons = 0;
-        for (int key : heldKeys) {
-            buttons |= bindings.key(player, key).map(Button::mask).orElse(0);
-        }
-        if (padOfPlayer[player] != null) {
-            for (int code : heldOnPads.get(padOfPlayer[player])) {
-                buttons |= bindings.pad(player, code).map(Button::mask).orElse(0);
-            }
-        }
-        return withoutOpposites(withoutOpposites(buttons, VERTICAL), HORIZONTAL);
+        return withoutOpposites(withoutOpposites(held(player, false), VERTICAL), HORIZONTAL);
+    }
+
+    /** @return The buttons that a player wants to press many times a second, as a combination like the other one. */
+    int turboButtons(int player) {
+        return held(player, true);
+    }
+
+    private int held(int player, boolean turbo) {
+        Stream<Optional<Control>> onKeyboard = heldKeys.stream().map(key -> bindings.key(player, key));
+        Set<Integer> onPad = padOfPlayer[player] == null ? Set.of() : heldOnPads.get(padOfPlayer[player]);
+        return Stream.concat(onKeyboard, onPad.stream().map(code -> bindings.pad(player, code)))
+                .flatMap(Optional::stream).filter(control -> control.isTurbo() == turbo)
+                .mapToInt(control -> control.button().mask()).reduce(0, (one, other) -> one | other);
     }
 
     /** @return Whether anybody holds the key or the gamepad button, unless it plays a console button. */

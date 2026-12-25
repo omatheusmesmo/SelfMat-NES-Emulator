@@ -89,6 +89,8 @@ public final class Nes {
      */
     public void runFrame() {
         long target = ppu.frameCount() + 1;
+        controller1.startFrame(target);
+        controller2.startFrame(target);
         while (ppu.frameCount() < target) {
             clock();
         }

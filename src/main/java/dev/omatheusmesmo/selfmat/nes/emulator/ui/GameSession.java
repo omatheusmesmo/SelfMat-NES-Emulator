@@ -3,6 +3,7 @@ package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.Nes;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Apu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Button;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Controller;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.ICartridge;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.RomLoader;
@@ -62,12 +63,14 @@ final class GameSession {
     }
 
     /**
-     * @param first The held buttons of the first controller, as a combination of {@link Button#mask()}.
-     * @param second The same for the second controller.
+     * @param player The player, from 0.
+     * @param buttons What they hold, as a combination of {@link Button#mask()}.
+     * @param turboButtons What they want to press many times a second.
      */
-    void hold(int first, int second) {
-        nes.controller1().setPressed(first);
-        nes.controller2().setPressed(second);
+    void hold(int player, int buttons, int turboButtons) {
+        Controller controller = player == 0 ? nes.controller1() : nes.controller2();
+        controller.setPressed(buttons);
+        controller.setTurbo(turboButtons);
     }
 
     void setSpeed(Speed speed) {
@@ -75,7 +78,8 @@ final class GameSession {
     }
 
     void setPaused(boolean paused) {
-        hold(0, 0);
+        hold(0, 0, 0);
+        hold(1, 0, 0);
         loop.setPaused(paused);
         if (paused && speaker != null) {
             speaker.silence();

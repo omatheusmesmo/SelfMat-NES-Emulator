@@ -39,6 +39,7 @@ Games with a battery keep their progress in a `.sav` file next to the ROM. It ho
 |---|---|---|---|
 | Arrows | W A S D | D-pad or left stick | D-pad |
 | X / Z | H / G | Right / bottom button | A / B |
+| | | R1 / left button | Turbo A / B |
 | Enter / Backspace | Y / T | Start / Back | Start / Select |
 | R (hold) | | L2 | Rewind |
 | Tab (hold) | | R2 | Fast forward, 4 times the speed |
@@ -50,7 +51,7 @@ The first gamepad to connect belongs to player 1 and the next one to player 2, a
 
 **Cheats** are in the pause menu too. They take Game Genie codes (`SXIOPO`) and raw ones, which are an address and a value (`0075:09`), with the expected value in the middle if there is one (`94A7?03:02`). A name may follow the code, and the list is kept in a `.cheats` text file next to the ROM.
 
-Every button can be changed for each player under *Controls* in the pause menu.
+Every button can be changed for each player, and turbo given to the keyboard, under *Controls* in the pause menu.
 
 | Keyboard | Anywhere |
 |---|---|

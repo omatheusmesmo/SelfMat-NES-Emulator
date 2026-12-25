@@ -24,6 +24,7 @@ final class Stage {
     private static final float FRAME = 14;
     private static final float GAME_MARGIN = 28;
     private static final float MENU_WIDTH = 460;
+    private static final float RAIL_WIDTH = 5;
     private static final float MENU_SURROUNDINGS = 200;
     private static final float MENU_ROW_HEIGHT = 58;
     private static final float WORDMARK_PIXEL = 5;
@@ -372,12 +373,24 @@ final class Stage {
         float barY = menuTop + (menuRow - menuScroll) * MENU_ROW_HEIGHT;
         canvas.glow(x + MENU_WIDTH / 2, barY + MENU_ROW_HEIGHT / 2, MENU_WIDTH * 0.65f, MENU_ROW_HEIGHT * 1.5f, Theme.CORAL, 0.22f * alpha);
         canvas.rounded(x, barY + 2, MENU_WIDTH, MENU_ROW_HEIGHT - 4, 14, Theme.CORAL, alpha);
+        drawMenuRail(x + MENU_WIDTH + 14, alpha);
         for (int i = 0; i < shownMenu.options().size(); i++) {
             float y = menuTop + (i - menuScroll) * MENU_ROW_HEIGHT;
             float optionAlpha = alpha * edgeFade(y, menuTop, menuRows(), MENU_ROW_HEIGHT);
             if (optionAlpha > 0) {
                 drawOption(shownMenu.options().get(i), x, y, 1 - Math.min(1, Math.abs(i - menuRow)), optionAlpha);
             }
+        }
+    }
+
+    /** Shows which part of a menu that does not fit is on the screen. */
+    private void drawMenuRail(float x, float alpha) {
+        int count = shownMenu.options().size();
+        if (count > menuRows()) {
+            float height = menuRows() * MENU_ROW_HEIGHT;
+            canvas.rounded(x, menuTop, RAIL_WIDTH, height, RAIL_WIDTH / 2, Theme.LINE, alpha);
+            canvas.rounded(x, menuTop + height * menuScroll / count, RAIL_WIDTH, height * menuRows() / count,
+                    RAIL_WIDTH / 2, Theme.SOFT, alpha);
         }
     }
 
