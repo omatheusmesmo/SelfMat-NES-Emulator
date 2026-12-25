@@ -6,6 +6,7 @@ import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.BankedMapper;
 /**
  * Mapper 69: the Sunsoft FME-7, used by Batman: Return of the Joker and Gimmick!. One register selects a command and
  * another gives its value. Its interrupt counter counts CPU cycles down.
+ * The 5B version of the chip also makes sound.
  */
 public class Fme7Mapper extends BankedMapper {
 
@@ -19,6 +20,7 @@ public class Fme7Mapper extends BankedMapper {
     private static final int COUNTER_MASK = 0xFFFF;
     private static final int LOW_WINDOW_SIZE = 0x2000;
 
+    private final Sunsoft5bAudio audio = new Sunsoft5bAudio();
     private int command;
     private int lowWindow;
     private int counter;
@@ -32,6 +34,7 @@ public class Fme7Mapper extends BankedMapper {
 
     @Override
     public void reset() {
+        audio.reset();
         command = 0;
         lowWindow = 0;
         counter = 0;
@@ -48,7 +51,8 @@ public class Fme7Mapper extends BankedMapper {
         switch (address >> 13) {
             case 0b100 -> command = value & 0x0F;
             case 0b101 -> execute(value);
-            default -> { }
+            case 0b110 -> audio.select(value);
+            default -> audio.write(value);
         }
     }
 
@@ -88,7 +92,13 @@ public class Fme7Mapper extends BankedMapper {
     }
 
     @Override
+    public double audioLevel() {
+        return audio.level();
+    }
+
+    @Override
     public void clock() {
+        audio.clock();
         if (!counterEnabled) {
             return;
         }

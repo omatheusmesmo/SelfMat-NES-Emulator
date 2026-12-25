@@ -15,6 +15,7 @@ public class Vrc6Mapper extends BankedMapper {
     };
 
     private final VrcIrq irq = new VrcIrq();
+    private final Vrc6Audio audio = new Vrc6Audio();
 
     public Vrc6Mapper(int mapperNumber, int prgRomSizeBytes, int chrDataSizeBytes, boolean isVerticalMirroring) {
         super(mapperNumber, prgRomSizeBytes, chrDataSizeBytes, isVerticalMirroring);
@@ -23,6 +24,7 @@ public class Vrc6Mapper extends BankedMapper {
     @Override
     public void reset() {
         irq.reset();
+        audio.reset();
         mapPrg(0, 2, 0);
         mapPrg(2, 1, 0);
         mapPrg(3, 1, LAST_BANK);
@@ -34,9 +36,12 @@ public class Vrc6Mapper extends BankedMapper {
         int register = register(address);
         switch (address >> 12) {
             case 0x8 -> mapPrg(0, 2, value & 0x0F);
+            case 0x9, 0xA -> audio.write(address >> 12, register, value);
             case 0xB -> {
                 if (register == 3) {
                     setMirroringMode(MIRRORING[value >> 2 & 0b11]);
+                } else {
+                    audio.write(0xB, register, value);
                 }
             }
             case 0xC -> mapPrg(2, 1, value & 0x1F);
@@ -64,6 +69,12 @@ public class Vrc6Mapper extends BankedMapper {
     @Override
     public void clock() {
         irq.clock();
+        audio.clock();
+    }
+
+    @Override
+    public double audioLevel() {
+        return audio.level();
     }
 
     @Override

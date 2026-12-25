@@ -39,7 +39,7 @@ class ApuTest {
 
     private void clock(int cycles) {
         for (int i = 0; i < cycles; i++) {
-            apu.clock();
+            apu.clock(0);
         }
     }
 
