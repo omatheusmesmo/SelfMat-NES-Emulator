@@ -259,7 +259,7 @@ final class SpriteUnit {
      * Does the work of one of the dots from {@link #FETCH_START_DOT} to {@link #FETCH_END_DOT}, eight for each sprite.
      * @param scanline The current one. The line before the picture counts as its number without the ninth bit.
      */
-    void fetch(int dot, int scanline, int height, int patternTable, PpuBus bus) {
+    void fetch(int dot, int scanline, int height, int patternTable, PpuBus bus, long now) {
         if (dot == FETCH_START_DOT) {
             counting = false;
         }
@@ -284,7 +284,9 @@ final class SpriteUnit {
                         | (slot == 0 && spriteZeroFound ? SPRITE_ZERO : 0);
                 fetchedAddress = patternAddress(scanline & 0xFF, height, patternTable);
             }
+            case 4 -> bus.latch(fetchedAddress, now);
             case 5 -> patternLow[slot] = fetchPattern(fetchedAddress, scanline, height, bus);
+            case 6 -> bus.latch(fetchedAddress + 8, now);
             case 7 -> {
                 patternHigh[slot] = fetchPattern(fetchedAddress + 8, scanline, height, bus);
                 boolean opaque = (patternLow[slot] | patternHigh[slot]) != 0;
@@ -315,7 +317,7 @@ final class SpriteUnit {
 
     /** The pattern is always read, but a slot without a sprite in the scanline gets a transparent one. */
     private int fetchPattern(int patternAddress, int scanline, int height, PpuBus bus) {
-        int pattern = bus.read(patternAddress);
+        int pattern = bus.fetch(patternAddress);
         if (!isInRange(fetchedY, scanline & 0xFF, height)) {
             return 0;
         }

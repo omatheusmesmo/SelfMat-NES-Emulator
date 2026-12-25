@@ -72,6 +72,22 @@ class PpuRenderingTest {
 
     private static void write(Ppu ppu, int register, int value) {
         ppu.writeRegister(register, (byte) value);
+        if (register == ADDRESS || register == DATA) {
+            finishAccess(ppu);
+        }
+    }
+
+    private static int readData(Ppu ppu) {
+        int data = ppu.readRegister(DATA) & 0xFF;
+        finishAccess(ppu);
+        return data;
+    }
+
+    /** The accesses to the video memory go on after the CPU has finished. */
+    private static void finishAccess(Ppu ppu) {
+        for (int i = 0; i < 6; i++) {
+            ppu.clock();
+        }
     }
 
     private static void setAddress(Ppu ppu, int address) {
@@ -87,8 +103,8 @@ class PpuRenderingTest {
 
     private static int peek(Ppu ppu, int address) {
         setAddress(ppu, address);
-        ppu.readRegister(DATA);
-        return ppu.readRegister(DATA) & 0xFF;
+        readData(ppu);
+        return readData(ppu);
     }
 
     private void sprite(int number, int y, int tile, int attributes, int x) {
@@ -168,6 +184,8 @@ class PpuRenderingTest {
     @Test
     @DisplayName("odd frames are one dot shorter, only while rendering")
     void oddFrameSkipsOneDot() {
+        runTo(0, 0);
+        runTo(0, 0);
         assertEquals(341 * 262, dotsInNextFrame());
         assertEquals(341 * 262, dotsInNextFrame());
 
@@ -193,9 +211,9 @@ class PpuRenderingTest {
         poke(ppu, 0x2101, 0x22);
 
         setAddress(ppu, 0x2100);
-        ppu.readRegister(DATA);
-        assertEquals(0x11, ppu.readRegister(DATA));
-        assertEquals(0x22, ppu.readRegister(DATA));
+        readData(ppu);
+        assertEquals(0x11, readData(ppu));
+        assertEquals(0x22, readData(ppu));
 
         setAddress(ppu, 0x3F01);
         assertEquals(0x16, ppu.readRegister(DATA) & 0x3F);
@@ -467,6 +485,57 @@ class PpuRenderingTest {
         assertEquals(32, tileOfSprite(8));
         assertEquals(33, tileOfSprite(9));
         assertEquals(10, tileOfSprite(10));
+    }
+
+    @Test
+    @DisplayName("reading the data register while rendering gives what the picture is reading and moves the scroll")
+    void dataReadWhileRendering() {
+        poke(ppu, 0x2000 + 5, 0x55);
+        setAddress(ppu, 0x2000);
+        write(ppu, MASK, SHOW_ALL);
+        write(ppu, SCROLL, 0);
+        write(ppu, SCROLL, 0);
+        runTo(241, 0);
+        runTo(0, 24 + 2 - 4);
+        int before = ppu.registers().vramAddress();
+
+        ppu.readRegister(DATA);
+        runTo(0, 24 + 4);
+        write(ppu, MASK, 0);
+        runTo(241, 0);
+
+        assertEquals(0x55, ppu.readRegister(DATA) & 0xFF);
+        assertEquals(before + 0x1001 + 1, ppu.registers().vramAddress() & 0x7FFF);
+    }
+
+    @Test
+    @DisplayName("an address that changes between both dots of a read only changes its high half")
+    void hybridAddress() {
+        poke(ppu, 0x2400 + 5, SOLID);
+        write(ppu, SCROLL, 0);
+        write(ppu, SCROLL, 0);
+        write(ppu, CONTROL, 0);
+        write(ppu, MASK, SHOW_ALL);
+        runTo(241, 0);
+        runTo(0, 0);
+        runTo(0, 10);
+        ppu.writeRegister(ADDRESS, (byte) 0x24);
+        runTo(0, 26 - 3 + 1);
+        ppu.writeRegister(ADDRESS, (byte) 0x00);
+        runTo(240, 1);
+
+        assertEquals(BACKGROUND, pixel(40, 0));
+        assertEquals(BACKGROUND, pixel(47, 0));
+        assertEquals(BACKDROP, pixel(48, 0));
+    }
+
+    @Test
+    @DisplayName("with rendering off, the picture shows the palette entry that the address points to")
+    void backdropOverride() {
+        setAddress(ppu, 0x3F01);
+        runTo(241, 0);
+
+        assertEquals(BACKGROUND, pixel(100, 100));
     }
 
     @Test

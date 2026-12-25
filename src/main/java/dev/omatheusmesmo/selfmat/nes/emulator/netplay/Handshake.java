@@ -21,7 +21,7 @@ public final class Handshake {
 
     private static final int SIGNATURE = 0x534D4E50;
     /** Must grow when the messages change, or when the emulation does: both sides must behave the same. */
-    private static final int VERSION = 2;
+    private static final int VERSION = 3;
     private static final int TIMEOUT_MILLIS = 8000;
     private static final int MAX_STATE_BYTES = 1 << 24;
 
