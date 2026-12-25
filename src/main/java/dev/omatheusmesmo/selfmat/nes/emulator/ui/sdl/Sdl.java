@@ -35,7 +35,10 @@ final class Sdl {
     static final int GPU_SHADERFORMAT_SPIRV = 2;
     static final int FOLDER_PICTURES = 5;
 
-    private static final String[] LIBRARY_NAMES = {"libSDL3.so.0", "libSDL3.0.dylib", "SDL3.dll"};
+    /** The last one is where Homebrew installs it on Apple silicon, which macOS does not search. */
+    private static final String[] LIBRARY_NAMES = {
+            "libSDL3.so.0", "libSDL3.0.dylib", "SDL3.dll", "/opt/homebrew/lib/libSDL3.0.dylib"
+    };
     private static final long MAX_STRING_BYTES = 1 << 16;
 
     private static final Linker LINKER = Linker.nativeLinker();

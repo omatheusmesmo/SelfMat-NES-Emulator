@@ -36,12 +36,27 @@ No games are included. Use dumps of cartridges that you own, or the many homebre
 
 ## ▶️ Running
 
-Requires JDK 25, Maven and [SDL3](https://www.libsdl.org/) (tested with 3.4), which draws the window, plays the sound and reads the gamepads. Install SDL3 with your package manager, for example `pacman -S sdl3` or `brew install sdl3`.
+The [releases](https://github.com/omatheusmesmo/SelfMat-NES-Emulator/releases) have these packages:
+
+| Package | Needs | |
+|---|---|---|
+| Linux x64 | SDL3 | The system it is developed on |
+| Windows x64 | Nothing else, SDL3 is included | Experimental |
+| macOS on Apple silicon | SDL3 | Experimental, and without the video filters |
+| `.jar`, for any system | Java 25 and SDL3 | |
+
+[SDL3](https://www.libsdl.org/) draws the window, plays the sound and reads the gamepads. Install it with your package manager, for example `pacman -S sdl3`, `apt install libsdl3-0` or `brew install sdl3`.
+
+*Experimental* means that the package is built and started automatically, but nobody has played with it yet. They are not signed, so Windows and macOS warn about them the first time.
 
 ```bash
-mvn package
-java -jar target/selfmat-nes-emulator-1.0-SNAPSHOT.jar path/to/games
+./selfmat-nes path/to/games
+java -jar selfmat-nes-emulator-0.1.0.jar path/to/games
 ```
+
+On macOS, the second one needs `-XstartOnFirstThread` after `java`.
+
+To build the `.jar` you need JDK 25 and Maven. `mvn package` leaves it in `target`.
 
 The path is optional and can be a folder or a single game. Files and folders can also be dropped on the window. The last folder is remembered in `~/.config/selfmat-nes/settings.properties`.
 
