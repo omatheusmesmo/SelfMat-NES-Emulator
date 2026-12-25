@@ -60,6 +60,8 @@ public class Ppu {
     private static final int MASK_SPRITES_LEFT = 0x04;
     private static final int MASK_BACKGROUND = 0x08;
     private static final int MASK_SPRITES = 0x10;
+    /** The bits that change the colors: grayscale and the three of emphasis. */
+    private static final int MASK_TINT = 0xE0 | MASK_GRAYSCALE;
 
     private static final int STATUS_OVERFLOW = 0x20;
     private static final int STATUS_SPRITE_ZERO_HIT = 0x40;
@@ -104,6 +106,8 @@ public class Ppu {
     /** Whether the last dot before this picture was skipped. */
     private boolean startedEarly;
 
+    /** The palette as it looks on the screen, as 0xRRGGBB. */
+    private final int[] colors = new int[32];
     private int writtenData;
 
     /** Current VRAM address, which doubles as the scroll position while rendering ("v" in the literature). */
@@ -135,6 +139,7 @@ public class Ppu {
         this.region = region;
         this.vblankScanline = region.vblankScanline();
         this.preRenderScanline = region.scanlines() - 1;
+        updateColors();
     }
 
     /**
@@ -149,9 +154,13 @@ public class Ppu {
             applyRegisters(due);
         }
         if (scanline < SCREEN_HEIGHT) {
-            renderingScanline();
-            if (dot >= 1 && dot <= SCREEN_WIDTH) {
-                outputPixel(dot - 1);
+            if (rendering) {
+                renderingScanline();
+                if (dot >= 1 && dot <= SCREEN_WIDTH) {
+                    outputPixel(dot - 1);
+                }
+            } else if (dot >= 1 && dot <= SCREEN_WIDTH) {
+                outputBackdrop(dot - 1);
             }
         } else if (scanline == preRenderScanline) {
             if (dot == 1) {
@@ -161,7 +170,9 @@ public class Ppu {
                     sprites.corruptRow();
                 }
             }
-            renderingScanline();
+            if (rendering) {
+                renderingScanline();
+            }
         } else if (scanline == preRenderScanline - 1 && dot == SPRITE_FLAGS_CLEAR_DOT) {
             status &= STATUS_VBLANK;
         } else if (scanline == SCREEN_HEIGHT && dot == 0) {
@@ -213,6 +224,7 @@ public class Ppu {
         if (isSet(due, LATE_DATA_WRITE)) {
             if (isPalette(vramAddress)) {
                 bus.write(vramAddress, writtenData);
+                updateColors();
             } else {
                 bus.store(rendering ? pictureAddress() : vramAddress, writtenData);
             }
@@ -252,6 +264,7 @@ public class Ppu {
         skipLastDot = false;
         startedEarly = false;
         sprites.clear();
+        updateColors();
         Arrays.fill(frameBuffer, 0);
     }
 
@@ -288,7 +301,11 @@ public class Ppu {
                 pendingAddress = (pendingAddress & ~(NAMETABLE_X | NAMETABLE_Y)) | (value & 0b11) << 10;
             }
             case 1 -> {
+                int changes = writtenMask ^ value;
                 writtenMask = value;
+                if ((changes & MASK_TINT) != 0) {
+                    updateColors();
+                }
                 schedule(LATE_MASK, MASK_DELAY);
             }
             case 3 -> sprites.setAddress(value);
@@ -385,50 +402,72 @@ public class Ppu {
      * Fetches and scroll updates shared by the visible scanlines and the pre-render one.
      */
     private void renderingScanline() {
-        if (!rendering) {
+        if (dot == 0) {
             return;
         }
-        if (dot <= 257 ? dot >= 2 : dot >= 322 && dot <= 337) {
+        if (dot < SPRITE_FETCH_DOT) {
+            renderTileDot();
+        } else if (dot <= SpriteUnit.FETCH_END_DOT) {
+            renderSpriteDot();
+        } else {
+            prepareNextLine();
+        }
+    }
+
+    /** The visible part of the line: tiles are read for the picture, and sprites are looked for in the next line. */
+    private void renderTileDot() {
+        if (dot > 1) {
             shiftBackground();
         }
-        if (dot <= 256 ? dot >= 1 : dot >= 321) {
-            fetchBackground();
+        fetchTile((dot - 1) % 8);
+        if (dot == 256) {
+            incrementY();
         }
-        switch (dot) {
-            case SCANLINE_DETECTION_DOT -> {
-                if (scanline != preRenderScanline) {
-                    bus.enter(PpuPhase.SCANLINE_START);
-                }
-            }
-            case 256 -> incrementY();
-            case SPRITE_FETCH_DOT -> {
-                bus.enter(PpuPhase.SPRITE_FETCHES);
-            }
-            default -> { }
+        if (scanline == preRenderScanline) {
+            sprites.rewindLineAfter(dot);
+            return;
         }
-        renderSprites();
+        if (dot == SCANLINE_DETECTION_DOT) {
+            bus.enter(PpuPhase.SCANLINE_START);
+        }
+        if (sprites.search(dot, scanline, spriteHeight())) {
+            status |= STATUS_OVERFLOW;
+        }
+    }
+
+    private void renderSpriteDot() {
+        if (dot == SPRITE_FETCH_DOT) {
+            shiftBackground();
+            bus.enter(PpuPhase.SPRITE_FETCHES);
+        }
+        fetchUnusedTiles((dot - SPRITE_FETCH_DOT) % 8);
+        sprites.fetch(dot, scanline, spriteHeight(), isSet(control, CONTROL_SPRITE_TABLE) ? 0x1000 : 0, bus, totalDots);
         if (dot == SPRITE_FETCH_DOT) {
             copyPendingBits(HORIZONTAL_BITS);
+        } else if (dot == SpriteUnit.FETCH_END_DOT) {
+            bus.enter(PpuPhase.BACKGROUND_FETCHES);
         } else if (scanline == preRenderScanline && dot >= 280 && dot <= 304) {
             copyPendingBits(VERTICAL_BITS);
         }
     }
 
-    private void renderSprites() {
-        int height = isSet(control, CONTROL_TALL_SPRITES) ? 16 : 8;
-        if (dot >= SPRITE_FETCH_DOT && dot <= SpriteUnit.FETCH_END_DOT) {
-            fetchUnusedTiles((dot - SPRITE_FETCH_DOT) % 8);
-            sprites.fetch(dot, scanline, height, isSet(control, CONTROL_SPRITE_TABLE) ? 0x1000 : 0, bus, totalDots);
-            if (dot == SpriteUnit.FETCH_END_DOT) {
-                bus.enter(PpuPhase.BACKGROUND_FETCHES);
-            }
-        } else if (dot == SpriteUnit.COUNTING_START_DOT) {
-            sprites.startCounting();
-        } else if (scanline == preRenderScanline) {
-            sprites.rewindLineAfter(dot);
-        } else if (dot > 0 && dot < SPRITE_FETCH_DOT && sprites.search(dot, scanline, height)) {
-            status |= STATUS_OVERFLOW;
+    /** The first two tiles of the next line, and two reads that nobody uses. */
+    private void prepareNextLine() {
+        if (dot > 321 && dot <= 337) {
+            shiftBackground();
         }
+        if (dot <= 336) {
+            fetchTile((dot - 1) % 8);
+        } else {
+            fetchUnusedTiles(dot - 337);
+        }
+        if (dot == SpriteUnit.COUNTING_START_DOT) {
+            sprites.startCounting();
+        }
+    }
+
+    private int spriteHeight() {
+        return isSet(control, CONTROL_TALL_SPRITES) ? 16 : 8;
     }
 
     /** The first half of the eight dots of each sprite is like the one of a tile, but nobody looks at what it reads. */
@@ -440,12 +479,8 @@ public class Ppu {
         }
     }
 
-    private void fetchBackground() {
-        if (dot > 336) {
-            fetchUnusedTiles(dot - 337);
-            return;
-        }
-        switch ((dot - 1) % 8) {
+    private void fetchTile(int step) {
+        switch (step) {
             case 0 -> bus.latch(nametableAddress(), totalDots);
             case 1 -> nextTile = bus.fetch(nametableAddress());
             case 2 -> bus.latch(attributeAddress(), totalDots);
@@ -518,27 +553,35 @@ public class Ppu {
     private void outputPixel(int x) {
         int background = backgroundPixel(x);
         int sprite = spritePixel(x);
-        boolean backgroundOpaque = background != 0;
-        boolean spriteOpaque = sprite != 0;
+        int entry = background;
+        if (sprite != 0) {
+            if (background != 0 && isSet(sprite, SpriteUnit.SPRITE_ZERO) && x != SCREEN_WIDTH - 1) {
+                status |= STATUS_SPRITE_ZERO_HIT;
+            }
+            if (background == 0 || !isSet(sprite, SpriteUnit.BEHIND_BACKGROUND)) {
+                entry = sprite & SpriteUnit.PALETTE_INDEX;
+            }
+        }
+        frameBuffer[scanline * SCREEN_WIDTH + x] = colors[entry];
+    }
 
-        if (backgroundOpaque && spriteOpaque && isSet(sprite, SpriteUnit.SPRITE_ZERO) && x != SCREEN_WIDTH - 1) {
-            status |= STATUS_SPRITE_ZERO_HIT;
-        }
+    /** With rendering off, the whole picture has one color. An address inside the palette chooses another one. */
+    private void outputBackdrop(int x) {
+        sprites.skipPixel();
+        frameBuffer[scanline * SCREEN_WIDTH + x] = colors[isPalette(vramAddress) ? vramAddress % colors.length : 0];
+    }
 
-        boolean spriteWins = spriteOpaque && !(backgroundOpaque && isSet(sprite, SpriteUnit.BEHIND_BACKGROUND));
-        int entry = spriteWins ? sprite & SpriteUnit.PALETTE_INDEX : background;
-        if (!rendering && isPalette(vramAddress)) {
-            entry = vramAddress;
+    /** Needed after every change of the palette or of the bits of the mask that tint the picture. */
+    private void updateColors() {
+        int visibleBits = isSet(writtenMask, MASK_GRAYSCALE) ? 0x30 : COLOR_BITS;
+        int emphasis = writtenMask >> 5 & 0b111;
+        for (int entry = 0; entry < colors.length; entry++) {
+            colors[entry] = NesPalette.rgb(bus.readPalette(entry) & visibleBits, emphasis);
         }
-        int color = bus.readPalette(entry);
-        if (isSet(writtenMask, MASK_GRAYSCALE)) {
-            color &= 0x30;
-        }
-        frameBuffer[scanline * SCREEN_WIDTH + x] = NesPalette.rgb(color, writtenMask >> 5);
     }
 
     private int backgroundPixel(int x) {
-        if (!isSet(mask, MASK_BACKGROUND) || (x < 8 && !isSet(mask, MASK_BACKGROUND_LEFT))) {
+        if (!isSet(mask, x < 8 ? MASK_BACKGROUND_LEFT : MASK_BACKGROUND) || !isSet(mask, MASK_BACKGROUND)) {
             return 0;
         }
         int bit = FIRST_PIXEL_BIT - fineX;
@@ -551,13 +594,14 @@ public class Ppu {
     }
 
     private int spritePixel(int x) {
-        if (!rendering) {
-            sprites.skipPixel();
-            return 0;
+        int pixel;
+        if (startedEarly) {
+            pixel = x == 0 ? sprites.firstPixelOfShortFrame() : sprites.nextPixel();
+            startedEarly = false;
+        } else {
+            pixel = sprites.nextPixel();
         }
-        int pixel = x == 0 && startedEarly ? sprites.firstPixelOfShortFrame() : sprites.nextPixel();
-        startedEarly = false;
-        return isSet(mask, MASK_SPRITES) && (x >= 8 || isSet(mask, MASK_SPRITES_LEFT)) ? pixel : 0;
+        return pixel != 0 && isSet(mask, MASK_SPRITES) && (x >= 8 || isSet(mask, MASK_SPRITES_LEFT)) ? pixel : 0;
     }
 
     private void incrementCoarseX() {
@@ -668,5 +712,6 @@ public class Ppu {
         patternShiftHigh = state.sync(patternShiftHigh);
         paletteShiftLow = state.sync(paletteShiftLow);
         paletteShiftHigh = state.sync(paletteShiftHigh);
+        updateColors();
     }
 }
