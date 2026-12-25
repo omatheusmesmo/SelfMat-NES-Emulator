@@ -166,6 +166,25 @@ tools/build-native-pgo.sh path/to/one.nes path/to/another.nes
 
 Every C function called through the Foreign Function & Memory API has its signature listed in `src/main/resources/META-INF/native-image`. After binding a new one, add its signature there, or record it by running the jar with `-agentlib:native-image-agent`.
 
+### Benchmark
+
+| | JVM | Native | Native, profile-guided |
+|---|---|---|---|
+| Speed, against the console | **5.8 to 7.2 times** | 3.9 to 4.8 times | 4.9 to 5.8 times |
+| Launch to the first line of Java | 36 to 40 ms | **3 to 4 ms** | |
+| Launch to the first picture | 680 to 700 ms | **76 to 90 ms** | |
+| Memory (RSS) with a game running | 176 to 183 MB | 103 to 104 MB | **96 to 98 MB** |
+| Size | 0.6 MB, and the Java runtime | 25.4 MB | **14.6 MB** |
+
+The JVM wins in speed once it is warm, and the executable in everything else. Most of the time until its first picture belongs to the graphics driver, which takes 51 to 59 ms to get ready.
+
+Measured on an AMD Ryzen 5 5600GT with its integrated graphics, Linux, Temurin 25.0.5 and Oracle GraalVM 25.0.5.1, while the computer was doing other work, so expect somewhat better numbers on a quiet one. The speed is the best of 12 rounds in two homebrew games, without a window, and changes with the game. The times are medians of 12 launches. To measure the speed on your computer:
+
+```bash
+mvn package
+java -cp target/classes tools/Benchmark.java path/to/game.nes
+```
+
 ### Interface
 
 There is no UI toolkit and no JNI: the interface is drawn by Java, which calls SDL3 through the Foreign Function & Memory API. The video filters are shaders that run on the GPU, and the emulator shows a plain picture where SDL has no GPU renderer.
