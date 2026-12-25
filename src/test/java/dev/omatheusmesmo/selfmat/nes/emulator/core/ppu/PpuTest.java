@@ -20,7 +20,7 @@ class PpuTest {
     @Test
     @DisplayName("a new PPU starts at scanline 0, dot 0 of frame 0")
     void startsAtOrigin() {
-        Ppu ppu = new Ppu();
+        Ppu ppu = new Ppu(new PpuBus(null));
 
         assertEquals(0, ppu.scanline());
         assertEquals(0, ppu.dot());
@@ -30,7 +30,7 @@ class PpuTest {
     @Test
     @DisplayName("each clock advances one dot until the scanline is full")
     void dotAdvancesWithinScanline() {
-        Ppu ppu = new Ppu();
+        Ppu ppu = new Ppu(new PpuBus(null));
 
         clock(ppu, DOTS_PER_SCANLINE - 1);
 
@@ -41,7 +41,7 @@ class PpuTest {
     @Test
     @DisplayName("341 dots finish a scanline and wrap the dot counter to 0")
     void scanlineWraps() {
-        Ppu ppu = new Ppu();
+        Ppu ppu = new Ppu(new PpuBus(null));
 
         clock(ppu, DOTS_PER_SCANLINE);
 
@@ -52,7 +52,7 @@ class PpuTest {
     @Test
     @DisplayName("262 scanlines (89,342 dots) finish a frame and wrap the scanline counter to 0")
     void frameWraps() {
-        Ppu ppu = new Ppu();
+        Ppu ppu = new Ppu(new PpuBus(null));
 
         clock(ppu, DOTS_PER_FRAME - 1);
 
@@ -70,7 +70,7 @@ class PpuTest {
     @Test
     @DisplayName("reset returns the PPU to scanline 0, dot 0 of frame 0")
     void resetRestartsTiming() {
-        Ppu ppu = new Ppu();
+        Ppu ppu = new Ppu(new PpuBus(null));
         clock(ppu, DOTS_PER_FRAME + 500);
 
         ppu.reset();
