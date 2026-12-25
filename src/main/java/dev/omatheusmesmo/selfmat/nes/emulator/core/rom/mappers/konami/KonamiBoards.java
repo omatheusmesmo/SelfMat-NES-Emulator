@@ -17,6 +17,8 @@ public final class KonamiBoards implements MapperFamily {
                 Map.entry(23, Vrc4Mapper::new),
                 Map.entry(24, Vrc6Mapper::new),
                 Map.entry(25, Vrc4Mapper::new),
-                Map.entry(26, Vrc6Mapper::new));
+                Map.entry(26, Vrc6Mapper::new),
+                Map.entry(73, Vrc3Mapper::new),
+                Map.entry(75, Vrc1Mapper::new));
     }
 }
