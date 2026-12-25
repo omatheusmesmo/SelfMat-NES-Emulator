@@ -35,6 +35,27 @@ class CpuTest {
     }
 
     @Test
+    @DisplayName("the reset button keeps A, X, Y and the other flags, and moves the stack without writing on it")
+    void resetButtonKeepsRegisters() {
+        CpuHarness h = CpuHarness.programAt(0x0640, LDA_IMM, 0x01);
+        h.cpu.accumulator = 0x34;
+        h.cpu.indexX = 0x56;
+        h.cpu.indexY = 0x78;
+        h.cpu.stackPointer = 0x01;
+        h.cpu.statusRegister = CARRY_FLAG | UNUSED_FLAG;
+
+        h.cpu.reset();
+
+        assertEquals(0x0640, h.cpu.programCounter);
+        assertEquals(0x34, h.cpu.accumulator);
+        assertEquals(0x56, h.cpu.indexX);
+        assertEquals(0x78, h.cpu.indexY);
+        assertEquals(0xFE, h.cpu.stackPointer);
+        assertEquals(CARRY_FLAG | INTERRUPT_DISABLE | UNUSED_FLAG, h.cpu.statusRegister);
+        assertEquals(0, h.peek(STACK_PAGE_START + 1));
+    }
+
+    @Test
     @DisplayName("ADC sets carry and zero when 0xFF + 0x01 wraps to 0x00")
     void adcCarryOut() {
         CpuHarness h = CpuHarness.program(ADC_IMM, 0x01);
