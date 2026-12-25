@@ -34,8 +34,13 @@ find_system() {
     esac
 }
 
+# Stops when nothing arrives for 20 seconds, instead of waiting for ever.
+get() {
+    curl -fsSL --connect-timeout 20 --speed-limit 1 --speed-time 20 "$@"
+}
+
 download() {
-    curl -fsSL --retry 3 -o "$2" "$1" || fail "Could not download $1"
+    get --retry 3 -o "$2" "$1" || fail "Could not download $1"
 }
 
 check() {
@@ -105,12 +110,33 @@ make_macos_application() {
 </dict>
 </plist>
 PLIST
-    codesign --force --sign - "$new" 2> /dev/null || true
+    sign_macos_application
+}
+
+# SDL3 goes first, because its signature is for the framework where it came from, and the application needs a valid one.
+sign_macos_application() {
+    for code in "$new"/Contents/MacOS/libSDL3* "$new"; do
+        [ -e "$code" ] || continue
+        answer=$(codesign --force --sign - "$code" 2>&1) || echo "Could not sign $NAME, so macOS may refuse to open it: $answer" >&2
+    done
+}
+
+# A link would hide from the emulator the folder where it is, and SDL3 with it.
+add_macos_command() {
+    cat > "$COMMAND" << 'SCRIPT'
+#!/bin/sh
+exec "$HOME/Applications/SelfMat NES.app/Contents/MacOS/selfmat-nes" "$@"
+SCRIPT
+    chmod +x "$COMMAND"
+}
+
+is_our_command() {
+    [ -L "$COMMAND" ] || grep -qs "$NAME.app/Contents/MacOS/selfmat-nes" "$COMMAND"
 }
 
 install_emulator() {
     command -v tar > /dev/null || fail "tar is needed to install $NAME"
-    latest=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "$RELEASES/latest") || fail "Could not reach $RELEASES"
+    latest=$(get -I -o /dev/null -w '%{url_effective}' "$RELEASES/latest") || fail "Could not reach $RELEASES"
     version=${latest##*/v}
     file=selfmat-nes-$version-$system.tar.gz
     work=$(mktemp -d)
@@ -132,19 +158,22 @@ install_emulator() {
     if [ "$system" = linux-x64 ]; then
         download "$SITE/icon.png" "$work/icon.png"
         mv "$package" "$new"
-        program=$home/selfmat-nes
     else
         download "$SITE/icon.icns" "$work/icon.icns"
         make_macos_application
-        program=$home/Contents/MacOS/selfmat-nes
     fi
-    if [ -e "$COMMAND" ] && [ ! -L "$COMMAND" ]; then
+    if [ -e "$COMMAND" ] && ! is_our_command; then
         fail "$COMMAND already exists and is not from this script. Nothing was installed"
     fi
     remove_program
     mv "$new" "$home"
-    ln -sf "$program" "$COMMAND"
-    [ "$system" = macos-arm64 ] || add_to_linux_menu
+    rm -f "$COMMAND"
+    if [ "$system" = linux-x64 ]; then
+        ln -s "$home/selfmat-nes" "$COMMAND"
+        add_to_linux_menu
+    else
+        add_macos_command
+    fi
     update_menus
 
     echo "$NAME $version is installed. Open it from your applications$(command_hint)"
@@ -168,9 +197,9 @@ remove_program() {
 }
 
 uninstall_emulator() {
-    [ -e "$home" ] || [ -L "$COMMAND" ] || [ -e "$MENU_ENTRY" ] || echo "$NAME was not installed"
+    [ -e "$home" ] || is_our_command || [ -e "$MENU_ENTRY" ] || echo "$NAME was not installed"
     remove_program
-    if [ -L "$COMMAND" ]; then rm "$COMMAND"; fi
+    if is_our_command; then rm "$COMMAND"; fi
     rm -f "$MENU_ENTRY" "$ICON"
     update_menus
     if [ "$1" = --settings ]; then

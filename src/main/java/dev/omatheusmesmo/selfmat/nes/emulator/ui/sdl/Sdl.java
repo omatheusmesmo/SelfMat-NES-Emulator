@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl;
 
+import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
@@ -382,9 +383,18 @@ final class Sdl {
 
     /** @return Where the library is in the packages with the native executable. */
     private static Stream<String> bundledLibraries() {
-        return ProcessHandle.current().info().command().map(Path::of).map(Path::getParent).stream()
+        return ProcessHandle.current().info().command().map(Path::of).map(Sdl::withoutLinks).map(Path::getParent).stream()
                 .flatMap(folder -> Arrays.stream(BUNDLED_NAMES).map(folder::resolve))
                 .map(Path::toString);
+    }
+
+    /** The library is next to the executable, and not next to a link to it, which is what macOS gives. */
+    private static Path withoutLinks(Path program) {
+        try {
+            return program.toRealPath();
+        } catch (IOException e) {
+            return program;
+        }
     }
 
     private static Optional<SymbolLookup> open(String library) {

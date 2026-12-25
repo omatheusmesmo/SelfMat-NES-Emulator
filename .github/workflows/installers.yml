@@ -44,11 +44,7 @@ jobs:
         if: matrix.system == 'linux'
         run: |
           apt-get -qq update
-          apt-get -qq install -y curl ca-certificates desktop-file-utils libsdl3-0 xdg-utils > /dev/null
-
-      - name: Get SDL3, which the first release does not carry
-        if: matrix.system == 'macos'
-        run: brew install --quiet sdl3
+          apt-get -qq install -y curl ca-certificates desktop-file-utils xdg-utils > /dev/null
 
       - name: Check out the repository
         uses: actions/checkout@v4
