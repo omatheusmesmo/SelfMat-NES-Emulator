@@ -100,6 +100,9 @@ public class CpuInstructionSet {
             case ARR -> arr(address);
             case AXS -> axs(address);
             case LAS -> las(address);
+            case ANE -> ane(address);
+            case SHA -> sha(address);
+            case SHS -> shs(address);
             case SHX -> shx(address);
             case SHY -> shy(address);
             case UNKNOWN -> throw new IllegalStateException("There is no implementation for unknown opcodes");
@@ -599,6 +602,24 @@ public class CpuInstructionSet {
         cpu.stackPointer = value;
         updateNegativeAndZeroFlags(value);
         return cpu.pageCrossed ? 1 : 0;
+    }
+
+    /**
+     * A = X AND operand. On real consoles some bits of A may get in the way, depending on the chip and its temperature.
+     */
+    public int ane(int address) {
+        cpu.accumulator = cpu.indexX & cpu.read(address) & BYTE_MASK;
+        updateNegativeAndZeroFlags(cpu.accumulator);
+        return 0;
+    }
+
+    public int sha(int address) {
+        return storeAndHighByte(address, cpu.accumulator & cpu.indexX);
+    }
+
+    public int shs(int address) {
+        cpu.stackPointer = cpu.accumulator & cpu.indexX;
+        return storeAndHighByte(address, cpu.stackPointer);
     }
 
     public int shx(int address) {

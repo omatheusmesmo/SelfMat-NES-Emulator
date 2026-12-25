@@ -4,7 +4,8 @@ import static dev.omatheusmesmo.selfmat.nes.emulator.core.cpu.opcode.AddressingM
 import static dev.omatheusmesmo.selfmat.nes.emulator.core.cpu.opcode.Mnemonic.*;
 
 /**
- * The opcode table of the 6502. It includes the unofficial opcodes that behave predictably, which some games use.
+ * The opcode table of the 6502. It includes the unofficial opcodes, which some games use, except for the ones that
+ * stop the processor.
  * Still unknown are the twelve that halt the processor and four whose result depends on analog effects
  * ($8B, $93, $9B and $9F).
  */
@@ -348,6 +349,16 @@ public final class Opcodes {
 
         // LAS
         OPCODES[0xBB] = new InstructionMetadata(LAS, ABSOLUTE_Y, 4);
+
+        // ANE
+        OPCODES[0x8B] = new InstructionMetadata(ANE, IMMEDIATE, 2);
+
+        // SHA
+        OPCODES[0x9F] = new InstructionMetadata(SHA, ABSOLUTE_Y, 5);
+        OPCODES[0x93] = new InstructionMetadata(SHA, INDIRECT_INDEXED, 6);
+
+        // SHS
+        OPCODES[0x9B] = new InstructionMetadata(SHS, ABSOLUTE_Y, 5);
 
         // SHX
         OPCODES[0x9E] = new InstructionMetadata(SHX, ABSOLUTE_Y, 5);
