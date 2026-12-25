@@ -229,6 +229,6 @@ public class NRomMapper extends Mapper {
         }
     }
 
-    // NROM typically doesn't need to override clock(), onScanline(), or reset().
+    // NROM typically doesn't need to override clock(), onPpuAddress(), or reset().
     // The default implementations in the Mapper base class are sufficient.
 }

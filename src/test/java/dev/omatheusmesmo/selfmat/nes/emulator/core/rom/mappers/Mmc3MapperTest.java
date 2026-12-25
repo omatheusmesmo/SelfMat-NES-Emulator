@@ -24,6 +24,7 @@ class Mmc3MapperTest {
     Path directory;
 
     private Mapper mapper;
+    private long dot;
 
     @BeforeEach
     void loadCartridge() throws IOException {
@@ -41,10 +42,16 @@ class Mmc3MapperTest {
         mapper.cpuWrite(0xE001, (byte) 0);
     }
 
+    private void scanline() {
+        mapper.onPpuAddress(0x0000, dot);
+        mapper.onPpuAddress(0x1000, dot + 260);
+        dot += 341;
+    }
+
     private int scanlinesUntilIrq() {
         int scanlines = 0;
         while (!mapper.irqPending()) {
-            mapper.onScanline();
+            scanline();
             scanlines++;
         }
         return scanlines;
@@ -114,13 +121,30 @@ class Mmc3MapperTest {
     }
 
     @Test
+    @DisplayName("short dips of the address line, as between two tile fetches, are not counted")
+    void shortDipsAreFiltered() {
+        startIrq(1);
+        scanline();
+
+        for (int i = 0; i < 50; i++) {
+            mapper.onPpuAddress(0x2000, dot);
+            mapper.onPpuAddress(0x1000, dot + 4);
+            dot += 8;
+        }
+        assertFalse(mapper.irqPending());
+
+        scanline();
+        assertTrue(mapper.irqPending());
+    }
+
+    @Test
     @DisplayName("a disabled IRQ counts but never asserts the line")
     void disabledIrqStaysLow() {
         startIrq(1);
         mapper.cpuWrite(0xE000, (byte) 0);
 
         for (int i = 0; i < 10; i++) {
-            mapper.onScanline();
+            scanline();
         }
 
         assertFalse(mapper.irqPending());

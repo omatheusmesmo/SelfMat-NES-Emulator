@@ -24,7 +24,6 @@ public class Ppu {
     private static final int VBLANK_SCANLINE = 241;
     private static final int PRE_RENDER_SCANLINE = 261;
     private static final int SPRITE_FETCH_DOT = 257;
-    private static final int MAPPER_SCANLINE_DOT = 260;
     private static final int ODD_FRAME_DECISION_DOT = 338;
 
     private static final int CONTROL_VERTICAL_INCREMENT = 0x04;
@@ -58,6 +57,7 @@ public class Ppu {
     private int dot;
     private int scanline;
     private long frameCount;
+    private long totalDots;
 
     private int control;
     private int mask;
@@ -216,6 +216,7 @@ public class Ppu {
     }
 
     private void advance() {
+        totalDots++;
         if (dot == ODD_FRAME_DECISION_DOT) {
             skipLastDot = scanline == PRE_RENDER_SCANLINE && frameCount % 2 == 1 && renderingEnabled();
         }
@@ -254,6 +255,9 @@ public class Ppu {
         if ((dot >= 1 && dot <= 256) || (dot >= 321 && dot <= 336)) {
             fetchBackground();
         }
+        if (dot > SPRITE_FETCH_DOT && dot <= 320) {
+            announceSpriteFetches();
+        }
         switch (dot) {
             case 256 -> incrementY();
             case SPRITE_FETCH_DOT -> {
@@ -261,7 +265,6 @@ public class Ppu {
                 copyPendingBits(HORIZONTAL_BITS);
                 prepareSprites();
             }
-            case MAPPER_SCANLINE_DOT -> bus.signalScanline();
             case 337 -> loadShifters();
             default -> { }
         }
@@ -270,15 +273,32 @@ public class Ppu {
         }
     }
 
+    private int fetch(int address) {
+        bus.announce(address, totalDots);
+        return bus.read(address);
+    }
+
+    /**
+     * Each of the eight sprite slots takes eight dots: two unused nametable fetches and then its pattern.
+     * The data was already read at once, so here the addresses only follow the hardware schedule.
+     */
+    private void announceSpriteFetches() {
+        int position = dot - SPRITE_FETCH_DOT;
+        if (position % 8 == 1) {
+            bus.announce(0x2000, totalDots);
+        } else if (position % 8 == 4) {
+            bus.announce(sprites.fetchedAddress(position / 8), totalDots);
+        }
+    }
+
     private void prepareSprites() {
         oamAddress = 0;
-        if (scanline == PRE_RENDER_SCANLINE) {
-            sprites.clearLine();
-            return;
-        }
         int height = isSet(control, CONTROL_TALL_SPRITES) ? 16 : 8;
         int table = isSet(control, CONTROL_SPRITE_TABLE) ? 0x1000 : 0;
-        if (sprites.prepareLineAfter(scanline, height, table, bus)) {
+        boolean overflow = sprites.prepareLineAfter(scanline, height, table, bus);
+        if (scanline == PRE_RENDER_SCANLINE) {
+            sprites.clearLine();
+        } else if (overflow) {
             status |= STATUS_OVERFLOW;
         }
     }
@@ -289,11 +309,11 @@ public class Ppu {
                 if (dot != 1 && dot != 321) {
                     loadShifters();
                 }
-                nextTile = bus.read(0x2000 | (vramAddress & 0x0FFF));
+                nextTile = fetch(0x2000 | (vramAddress & 0x0FFF));
             }
             case 2 -> nextPalette = fetchPaletteNumber();
-            case 4 -> nextPatternLow = bus.read(backgroundPatternAddress());
-            case 6 -> nextPatternHigh = bus.read(backgroundPatternAddress() + 8);
+            case 4 -> nextPatternLow = fetch(backgroundPatternAddress());
+            case 6 -> nextPatternHigh = fetch(backgroundPatternAddress() + 8);
             case 7 -> incrementCoarseX();
             default -> { }
         }
@@ -412,6 +432,7 @@ public class Ppu {
         if (secondWrite) {
             pendingAddress = (pendingAddress & 0x7F00) | value;
             vramAddress = pendingAddress;
+            bus.announce(vramAddress, totalDots);
         } else {
             pendingAddress = (pendingAddress & 0x00FF) | (value & 0x3F) << 8;
         }
@@ -434,5 +455,6 @@ public class Ppu {
 
     private void incrementVramAddress() {
         vramAddress = (vramAddress + (isSet(control, CONTROL_VERTICAL_INCREMENT) ? 32 : 1)) & 0x7FFF;
+        bus.announce(vramAddress, totalDots);
     }
 }
