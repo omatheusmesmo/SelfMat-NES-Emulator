@@ -120,8 +120,10 @@ The font atlas and the compiled shaders are committed under `src/main/resources/
 - **APU**: both pulse channels, triangle, noise and DMC.
 - **Mappers**: 0 (NROM), 1 (MMC1), 2 (UxROM), 3 (CNROM), 4 (MMC3), 5 (MMC5), 7 (AxROM), 9 (MMC2), 10 (MMC4), 11 (Color Dreams), 21, 22, 23 and 25 (VRC2 and VRC4), 24 and 26 (VRC6), 34 (BNROM), 66 (GxROM), 69 (FME-7), 71 (Camerica), 118 (TxSROM), 119 (TQROM) and 206 (DxROM).
 - **Consoles**: NTSC, PAL and Dendy. The header of the ROM or a tag in its name, such as `(Europe)`, decides which one to use, and the pause menu changes it for that game.
-- **ROM formats**: iNES and NES 2.0, without submappers.
+- **ROM formats**: iNES and NES 2.0, which also tells the size of the memories and the exact board.
 - **Cartridge sound**: the extra channels of the VRC6, the Sunsoft 5B and the MMC5.
+
+The boards are checked with [Holy Mapperel](https://github.com/pinobatch/holy-mapperel) by Damian Yerrick, whose test cartridges are in `src/test/resources` under the zlib license. It covers mappers 0 to 4, 7, 9 to 11, 34, 66, 69 and 118. The others are checked against their documentation, with tests of each register.
 
 ### Known limitations
 
