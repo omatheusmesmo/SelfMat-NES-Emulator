@@ -10,4 +10,4 @@ Third-party CPU test fixtures used by `NestestTest`. They are not part of this p
 
 Obtained from the public mirror `christopherpow/nes-test-roms` (directory `other/`). The test ROM is documented on the nesdev wiki page "Emulator tests". The files carry no explicit license text from the author.
 
-Only the first 5003 log lines are compared. Line 5004 is the first unofficial opcode, which this emulator does not implement.
+All 8991 log lines are compared. Unofficial opcodes start at line 5004.

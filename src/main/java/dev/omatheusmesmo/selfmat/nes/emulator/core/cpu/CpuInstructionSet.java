@@ -433,8 +433,128 @@ public class CpuInstructionSet {
         return 0;
     }
 
+    /**
+     * Does nothing. The unofficial forms with an operand still take the extra cycle of an indexed read.
+     */
     public int nop(Operand op) {
-        // No operation - do nothing
+        return op.pageCrossed() ? 1 : 0;
+    }
+
+    // --- Unofficial Instructions ---
+
+    /**
+     * LDA and LDX at once. Most unofficial instructions are two official ones that the decoder triggers together,
+     * so they are composed the same way here.
+     */
+    public int lax(Operand op) {
+        int extraCycles = lda(op);
+        cpu.indexX = cpu.accumulator;
+        return extraCycles;
+    }
+
+    public int sax(Operand op) {
+        cpu.write(op.address(), (byte) (cpu.accumulator & cpu.indexX));
+        return 0;
+    }
+
+    public int slo(Operand op) {
+        asl(op);
+        ora(op);
+        return 0;
+    }
+
+    public int rla(Operand op) {
+        rol(op);
+        and(op);
+        return 0;
+    }
+
+    public int sre(Operand op) {
+        lsr(op);
+        eor(op);
+        return 0;
+    }
+
+    public int rra(Operand op) {
+        ror(op);
+        adc(op);
+        return 0;
+    }
+
+    public int dcp(Operand op) {
+        dec(op);
+        cmp(op);
+        return 0;
+    }
+
+    public int isb(Operand op) {
+        inc(op);
+        sbc(op);
+        return 0;
+    }
+
+    public int anc(Operand op) {
+        and(op);
+        cpu.setFlag(CARRY_FLAG, cpu.isFlagSet(NEGATIVE_FLAG));
+        return 0;
+    }
+
+    public int alr(Operand op) {
+        and(op);
+        return lsr(new Operand(ACCUMULATOR_SENTINEL, false));
+    }
+
+    /**
+     * AND followed by ROR A, except that carry and overflow come from the adder: bit 6, and bit 6 XOR bit 5.
+     */
+    public int arr(Operand op) {
+        and(op);
+        ror(new Operand(ACCUMULATOR_SENTINEL, false));
+        int bit6 = (cpu.accumulator >> 6) & 1;
+        int bit5 = (cpu.accumulator >> 5) & 1;
+        cpu.setFlag(CARRY_FLAG, bit6 == 1);
+        cpu.setFlag(OVERFLOW_FLAG, bit6 != bit5);
+        return 0;
+    }
+
+    /**
+     * X = (A AND X) - operand, comparing like CMP: the incoming carry is ignored.
+     */
+    public int axs(Operand op) {
+        int masked = cpu.accumulator & cpu.indexX;
+        int fetched = cpu.read(op.address()) & BYTE_MASK;
+        cpu.setFlag(CARRY_FLAG, masked >= fetched);
+        cpu.indexX = (masked - fetched) & BYTE_MASK;
+        updateNegativeAndZeroFlags(cpu.indexX);
+        return 0;
+    }
+
+    public int las(Operand op) {
+        int value = cpu.read(op.address()) & cpu.stackPointer;
+        cpu.accumulator = value;
+        cpu.indexX = value;
+        cpu.stackPointer = value;
+        updateNegativeAndZeroFlags(value);
+        return op.pageCrossed() ? 1 : 0;
+    }
+
+    public int shx(Operand op) {
+        return storeAndHighByte(op, cpu.indexX);
+    }
+
+    public int shy(Operand op) {
+        return storeAndHighByte(op, cpu.indexY);
+    }
+
+    /**
+     * Stores the register ANDed with the high byte of the base address plus one. When the index crosses a
+     * page, the stored value also replaces the high byte of the target address.
+     */
+    private int storeAndHighByte(Operand op, int register) {
+        int highBytePlusOne = (op.address() >> BITS_PER_BYTE) + (op.pageCrossed() ? 0 : 1);
+        int value = register & highBytePlusOne & BYTE_MASK;
+        int address = op.pageCrossed() ? value << BITS_PER_BYTE | op.address() & BYTE_MASK : op.address();
+        cpu.write(address, (byte) value);
         return 0;
     }
 
@@ -570,5 +690,22 @@ public class CpuInstructionSet {
         instructionExecutors.put("BVS", this::bvs);
         instructionExecutors.put("BCC", this::bcc);
         instructionExecutors.put("BCS", this::bcs);
+
+        // Unofficial Instructions
+        instructionExecutors.put("LAX", this::lax);
+        instructionExecutors.put("SAX", this::sax);
+        instructionExecutors.put("SLO", this::slo);
+        instructionExecutors.put("RLA", this::rla);
+        instructionExecutors.put("SRE", this::sre);
+        instructionExecutors.put("RRA", this::rra);
+        instructionExecutors.put("DCP", this::dcp);
+        instructionExecutors.put("ISB", this::isb);
+        instructionExecutors.put("ANC", this::anc);
+        instructionExecutors.put("ALR", this::alr);
+        instructionExecutors.put("ARR", this::arr);
+        instructionExecutors.put("AXS", this::axs);
+        instructionExecutors.put("LAS", this::las);
+        instructionExecutors.put("SHX", this::shx);
+        instructionExecutors.put("SHY", this::shy);
     }
 }

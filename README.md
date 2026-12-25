@@ -39,7 +39,7 @@ On tiling window managers (Hyprland, Sway, i3) start it with `_JAVA_AWT_WM_NONRE
 
 ### What works
 
-- **CPU**: all official 6502 opcodes, NMI, IRQ and DMA stalls.
+- **CPU**: all official 6502 opcodes and the predictable unofficial ones, NMI, IRQ and DMA stalls.
 - **PPU**: background with per-pixel scrolling, 8x8 and 8x16 sprites, sprite 0 hit and mid-frame effects.
 - **APU**: both pulse channels, triangle, noise and DMC.
 - **Mappers**: 0 (NROM), 1 (MMC1), 2 (UxROM), 3 (CNROM), 4 (MMC3), 7 (AxROM), 11 (Color Dreams), 34 (BNROM) and 66 (GxROM).
@@ -48,7 +48,7 @@ On tiling window managers (Hyprland, Sway, i3) start it with `_JAVA_AWT_WM_NONRE
 
 - Each CPU instruction takes effect on its first cycle, so effects that depend on exact cycle timing can be slightly off.
 - The MMC3 IRQ counter advances once per rendered scanline instead of following the PPU address lines, so unusual uses of it may misbehave.
-- Unofficial opcodes stop the emulation with an error message.
+- The unofficial opcodes that halt the processor or behave unpredictably stop the emulation with an error message.
 - NTSC only, one player, and battery saves are not written to disk.
 
 ---

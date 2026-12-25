@@ -2,6 +2,11 @@ package dev.omatheusmesmo.selfmat.nes.emulator.core.cpu.opcode;
 
 import static dev.omatheusmesmo.selfmat.nes.emulator.core.cpu.opcode.AddressingMode.*;
 
+/**
+ * The opcode table of the 6502. It includes the unofficial opcodes that behave predictably, which some games use.
+ * Still unknown are the twelve that halt the processor and four whose result depends on analog effects
+ * ($8B, $93, $9B and $9F).
+ */
 public final class Opcodes {
 
     private static final int BYTE_MASK = 0xFF;
@@ -224,6 +229,130 @@ public final class Opcodes {
         OPCODES[0x8A] = new InstructionMetadata("TXA", IMPLIED, 2);
         OPCODES[0x9A] = new InstructionMetadata("TXS", IMPLIED, 2);
         OPCODES[0x98] = new InstructionMetadata("TYA", IMPLIED, 2);
+
+        // --- Unofficial opcodes ---
+        // SLO
+        OPCODES[0x07] = new InstructionMetadata("SLO", ZERO_PAGE, 5);
+        OPCODES[0x17] = new InstructionMetadata("SLO", ZERO_PAGE_X, 6);
+        OPCODES[0x0F] = new InstructionMetadata("SLO", ABSOLUTE, 6);
+        OPCODES[0x1F] = new InstructionMetadata("SLO", ABSOLUTE_X, 7);
+        OPCODES[0x1B] = new InstructionMetadata("SLO", ABSOLUTE_Y, 7);
+        OPCODES[0x03] = new InstructionMetadata("SLO", INDEXED_INDIRECT, 8);
+        OPCODES[0x13] = new InstructionMetadata("SLO", INDIRECT_INDEXED, 8);
+
+        // RLA
+        OPCODES[0x27] = new InstructionMetadata("RLA", ZERO_PAGE, 5);
+        OPCODES[0x37] = new InstructionMetadata("RLA", ZERO_PAGE_X, 6);
+        OPCODES[0x2F] = new InstructionMetadata("RLA", ABSOLUTE, 6);
+        OPCODES[0x3F] = new InstructionMetadata("RLA", ABSOLUTE_X, 7);
+        OPCODES[0x3B] = new InstructionMetadata("RLA", ABSOLUTE_Y, 7);
+        OPCODES[0x23] = new InstructionMetadata("RLA", INDEXED_INDIRECT, 8);
+        OPCODES[0x33] = new InstructionMetadata("RLA", INDIRECT_INDEXED, 8);
+
+        // SRE
+        OPCODES[0x47] = new InstructionMetadata("SRE", ZERO_PAGE, 5);
+        OPCODES[0x57] = new InstructionMetadata("SRE", ZERO_PAGE_X, 6);
+        OPCODES[0x4F] = new InstructionMetadata("SRE", ABSOLUTE, 6);
+        OPCODES[0x5F] = new InstructionMetadata("SRE", ABSOLUTE_X, 7);
+        OPCODES[0x5B] = new InstructionMetadata("SRE", ABSOLUTE_Y, 7);
+        OPCODES[0x43] = new InstructionMetadata("SRE", INDEXED_INDIRECT, 8);
+        OPCODES[0x53] = new InstructionMetadata("SRE", INDIRECT_INDEXED, 8);
+
+        // RRA
+        OPCODES[0x67] = new InstructionMetadata("RRA", ZERO_PAGE, 5);
+        OPCODES[0x77] = new InstructionMetadata("RRA", ZERO_PAGE_X, 6);
+        OPCODES[0x6F] = new InstructionMetadata("RRA", ABSOLUTE, 6);
+        OPCODES[0x7F] = new InstructionMetadata("RRA", ABSOLUTE_X, 7);
+        OPCODES[0x7B] = new InstructionMetadata("RRA", ABSOLUTE_Y, 7);
+        OPCODES[0x63] = new InstructionMetadata("RRA", INDEXED_INDIRECT, 8);
+        OPCODES[0x73] = new InstructionMetadata("RRA", INDIRECT_INDEXED, 8);
+
+        // DCP
+        OPCODES[0xC7] = new InstructionMetadata("DCP", ZERO_PAGE, 5);
+        OPCODES[0xD7] = new InstructionMetadata("DCP", ZERO_PAGE_X, 6);
+        OPCODES[0xCF] = new InstructionMetadata("DCP", ABSOLUTE, 6);
+        OPCODES[0xDF] = new InstructionMetadata("DCP", ABSOLUTE_X, 7);
+        OPCODES[0xDB] = new InstructionMetadata("DCP", ABSOLUTE_Y, 7);
+        OPCODES[0xC3] = new InstructionMetadata("DCP", INDEXED_INDIRECT, 8);
+        OPCODES[0xD3] = new InstructionMetadata("DCP", INDIRECT_INDEXED, 8);
+
+        // ISB
+        OPCODES[0xE7] = new InstructionMetadata("ISB", ZERO_PAGE, 5);
+        OPCODES[0xF7] = new InstructionMetadata("ISB", ZERO_PAGE_X, 6);
+        OPCODES[0xEF] = new InstructionMetadata("ISB", ABSOLUTE, 6);
+        OPCODES[0xFF] = new InstructionMetadata("ISB", ABSOLUTE_X, 7);
+        OPCODES[0xFB] = new InstructionMetadata("ISB", ABSOLUTE_Y, 7);
+        OPCODES[0xE3] = new InstructionMetadata("ISB", INDEXED_INDIRECT, 8);
+        OPCODES[0xF3] = new InstructionMetadata("ISB", INDIRECT_INDEXED, 8);
+
+        // LAX
+        OPCODES[0xAB] = new InstructionMetadata("LAX", IMMEDIATE, 2);
+        OPCODES[0xA7] = new InstructionMetadata("LAX", ZERO_PAGE, 3);
+        OPCODES[0xB7] = new InstructionMetadata("LAX", ZERO_PAGE_Y, 4);
+        OPCODES[0xAF] = new InstructionMetadata("LAX", ABSOLUTE, 4);
+        OPCODES[0xBF] = new InstructionMetadata("LAX", ABSOLUTE_Y, 4);
+        OPCODES[0xA3] = new InstructionMetadata("LAX", INDEXED_INDIRECT, 6);
+        OPCODES[0xB3] = new InstructionMetadata("LAX", INDIRECT_INDEXED, 5);
+
+        // SAX
+        OPCODES[0x87] = new InstructionMetadata("SAX", ZERO_PAGE, 3);
+        OPCODES[0x97] = new InstructionMetadata("SAX", ZERO_PAGE_Y, 4);
+        OPCODES[0x8F] = new InstructionMetadata("SAX", ABSOLUTE, 4);
+        OPCODES[0x83] = new InstructionMetadata("SAX", INDEXED_INDIRECT, 6);
+
+        // NOP
+        OPCODES[0x1A] = new InstructionMetadata("NOP", IMPLIED, 2);
+        OPCODES[0x3A] = new InstructionMetadata("NOP", IMPLIED, 2);
+        OPCODES[0x5A] = new InstructionMetadata("NOP", IMPLIED, 2);
+        OPCODES[0x7A] = new InstructionMetadata("NOP", IMPLIED, 2);
+        OPCODES[0xDA] = new InstructionMetadata("NOP", IMPLIED, 2);
+        OPCODES[0xFA] = new InstructionMetadata("NOP", IMPLIED, 2);
+        OPCODES[0x80] = new InstructionMetadata("NOP", IMMEDIATE, 2);
+        OPCODES[0x82] = new InstructionMetadata("NOP", IMMEDIATE, 2);
+        OPCODES[0x89] = new InstructionMetadata("NOP", IMMEDIATE, 2);
+        OPCODES[0xC2] = new InstructionMetadata("NOP", IMMEDIATE, 2);
+        OPCODES[0xE2] = new InstructionMetadata("NOP", IMMEDIATE, 2);
+        OPCODES[0x04] = new InstructionMetadata("NOP", ZERO_PAGE, 3);
+        OPCODES[0x44] = new InstructionMetadata("NOP", ZERO_PAGE, 3);
+        OPCODES[0x64] = new InstructionMetadata("NOP", ZERO_PAGE, 3);
+        OPCODES[0x14] = new InstructionMetadata("NOP", ZERO_PAGE_X, 4);
+        OPCODES[0x34] = new InstructionMetadata("NOP", ZERO_PAGE_X, 4);
+        OPCODES[0x54] = new InstructionMetadata("NOP", ZERO_PAGE_X, 4);
+        OPCODES[0x74] = new InstructionMetadata("NOP", ZERO_PAGE_X, 4);
+        OPCODES[0xD4] = new InstructionMetadata("NOP", ZERO_PAGE_X, 4);
+        OPCODES[0xF4] = new InstructionMetadata("NOP", ZERO_PAGE_X, 4);
+        OPCODES[0x0C] = new InstructionMetadata("NOP", ABSOLUTE, 4);
+        OPCODES[0x1C] = new InstructionMetadata("NOP", ABSOLUTE_X, 4);
+        OPCODES[0x3C] = new InstructionMetadata("NOP", ABSOLUTE_X, 4);
+        OPCODES[0x5C] = new InstructionMetadata("NOP", ABSOLUTE_X, 4);
+        OPCODES[0x7C] = new InstructionMetadata("NOP", ABSOLUTE_X, 4);
+        OPCODES[0xDC] = new InstructionMetadata("NOP", ABSOLUTE_X, 4);
+        OPCODES[0xFC] = new InstructionMetadata("NOP", ABSOLUTE_X, 4);
+
+        // SBC
+        OPCODES[0xEB] = new InstructionMetadata("SBC", IMMEDIATE, 2);
+
+        // ANC
+        OPCODES[0x0B] = new InstructionMetadata("ANC", IMMEDIATE, 2);
+        OPCODES[0x2B] = new InstructionMetadata("ANC", IMMEDIATE, 2);
+
+        // ALR
+        OPCODES[0x4B] = new InstructionMetadata("ALR", IMMEDIATE, 2);
+
+        // ARR
+        OPCODES[0x6B] = new InstructionMetadata("ARR", IMMEDIATE, 2);
+
+        // AXS
+        OPCODES[0xCB] = new InstructionMetadata("AXS", IMMEDIATE, 2);
+
+        // LAS
+        OPCODES[0xBB] = new InstructionMetadata("LAS", ABSOLUTE_Y, 4);
+
+        // SHX
+        OPCODES[0x9E] = new InstructionMetadata("SHX", ABSOLUTE_Y, 5);
+
+        // SHY
+        OPCODES[0x9C] = new InstructionMetadata("SHY", ABSOLUTE_X, 5);
 
         for (int i = 0; i < OPCODES.length; i++) {
             if (OPCODES[i] == null) {
