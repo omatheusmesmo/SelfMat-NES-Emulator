@@ -9,7 +9,11 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclEntryPermission;
+import java.nio.file.attribute.AclEntryType;
+import java.nio.file.attribute.AclFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -17,6 +21,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 class RomLibraryTest {
 
@@ -61,12 +66,11 @@ class RomLibraryTest {
     void survivesBrokenSubfolders() throws IOException {
         Path wanted = rom("a.nes", MMC3);
         Files.createSymbolicLink(folder.resolve("loop"), folder);
-        Path locked = Files.createDirectory(folder.resolve("locked"), PosixFilePermissions.asFileAttribute(Set.of()));
+        Path locked = Files.createDirectory(folder.resolve("locked"));
 
-        library.open(wanted);
+        whileUnreadable(locked, () -> library.open(wanted));
 
         assertTrue(library.isSelected(wanted));
-        Files.setPosixFilePermissions(locked, PosixFilePermissions.fromString("rwx------"));
     }
 
     @Test
@@ -132,5 +136,31 @@ class RomLibraryTest {
         byte[] header = {'N', 'E', 'S', 0x1A, 2, 1, (byte) (mapper << 4), (byte) (mapper & 0xF0),
                 0, 0, 0, 0, 0, 0, 0, 0};
         return Files.write(folder.resolve(name), header);
+    }
+
+    /** Windows has access lists where the other systems have permissions. */
+    private static void whileUnreadable(Path directory, Runnable action) throws IOException {
+        AclFileAttributeView accessList = Files.getFileAttributeView(directory, AclFileAttributeView.class);
+        if (accessList == null) {
+            Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(directory);
+            Files.setPosixFilePermissions(directory, Set.of());
+            runIfUnreadable(directory, action);
+            Files.setPosixFilePermissions(directory, permissions);
+        } else {
+            List<AclEntry> entries = accessList.getAcl();
+            accessList.setAcl(List.of(AclEntry.newBuilder()
+                    .setType(AclEntryType.DENY)
+                    .setPrincipal(accessList.getOwner())
+                    .setPermissions(AclEntryPermission.LIST_DIRECTORY)
+                    .build()));
+            runIfUnreadable(directory, action);
+            accessList.setAcl(entries);
+        }
+    }
+
+    /** An administrator can read every folder, which leaves nothing to test. */
+    private static void runIfUnreadable(Path directory, Runnable action) {
+        assumeFalse(Files.isReadable(directory));
+        action.run();
     }
 }
