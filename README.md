@@ -33,12 +33,14 @@ The library plays the selected game silently as its own preview. Press Enter to 
 
 Games with a battery keep their progress in a `.sav` file next to the ROM. It holds the raw memory of the cartridge, so saves can be exchanged with other emulators.
 
-| Keyboard | Gamepad | In the game |
-|---|---|---|
-| Arrows | D-pad | D-pad |
-| X / Z | Right / bottom button | A / B |
-| Enter / Backspace | Start / Back | Start / Select |
-| Esc | Top or guide button | Pause menu |
+| Player 1 | Player 2 | Gamepad | In the game |
+|---|---|---|---|
+| Arrows | W A S D | D-pad or left stick | D-pad |
+| X / Z | H / G | Right / bottom button | A / B |
+| Enter / Backspace | Y / T | Start / Back | Start / Select |
+| Esc | | Top or guide button | Pause menu |
+
+The first gamepad to connect belongs to player 1 and the next one to player 2, and both can come and go while a game runs. If one is unplugged the game pauses. Controllers that SDL does not recognize get a generic layout.
 
 | Keyboard | Anywhere |
 |---|---|
@@ -84,7 +86,7 @@ The font atlas and the compiled shader are committed under `src/main/resources/u
 
 - Each CPU instruction performs all its memory accesses on its last cycle, so the dummy accesses of the hardware are not emulated.
 - The unofficial opcodes that halt the processor or behave unpredictably stop the emulation with an error message.
-- NTSC only and one player.
+- NTSC only.
 
 ---
 

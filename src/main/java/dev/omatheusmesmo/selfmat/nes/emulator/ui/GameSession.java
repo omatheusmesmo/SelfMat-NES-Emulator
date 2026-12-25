@@ -51,16 +51,17 @@ final class GameSession {
         return failure;
     }
 
-    void press(Button button, boolean down) {
-        nes.controller1().setPressed(button, down);
-    }
-
-    void releaseButtons() {
-        nes.controller1().releaseAll();
+    /**
+     * @param first The held buttons of the first controller, as a combination of {@link Button#mask()}.
+     * @param second The same for the second controller.
+     */
+    void hold(int first, int second) {
+        nes.controller1().setPressed(first);
+        nes.controller2().setPressed(second);
     }
 
     void setPaused(boolean paused) {
-        releaseButtons();
+        hold(0, 0);
         loop.setPaused(paused);
         if (paused && speaker != null) {
             speaker.silence();

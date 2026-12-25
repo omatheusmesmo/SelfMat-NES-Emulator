@@ -16,6 +16,7 @@ import static java.lang.foreign.ValueLayout.JAVA_BOOLEAN;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_SHORT;
 
 /**
  * The application window, its canvas and its input. Must be created and used on the main thread.
@@ -31,9 +32,12 @@ public final class Window implements AutoCloseable {
     private static final int MOUSE_MOTION = 0x400;
     private static final int MOUSE_BUTTON_DOWN = 0x401;
     private static final int MOUSE_WHEEL = 0x403;
+    private static final int JOYSTICK_ADDED = 0x605;
+    private static final int GAMEPAD_AXIS_MOTION = 0x650;
     private static final int GAMEPAD_BUTTON_DOWN = 0x651;
     private static final int GAMEPAD_BUTTON_UP = 0x652;
     private static final int GAMEPAD_ADDED = 0x653;
+    private static final int GAMEPAD_REMOVED = 0x654;
     private static final int DROP_FILE = 0x1000;
 
     private static final int WINDOW_WIDTH = 1280;
@@ -46,6 +50,7 @@ public final class Window implements AutoCloseable {
     private final MemorySegment event = arena.allocate(EVENT_BYTES, Long.BYTES);
     private final MemorySegment handle;
     private final Canvas canvas;
+    private final Gamepads gamepads = new Gamepads();
     private boolean fullscreen;
 
     public Window(String title) {
@@ -103,9 +108,13 @@ public final class Window implements AutoCloseable {
             listener.accept(new Event.FileDropped(folder));
         }
         while (Sdl.pollEvent(event)) {
-            Event translated = translate(event.get(JAVA_INT, 0));
+            int type = event.get(JAVA_INT, 0);
+            Event translated = translate(type);
             if (translated != null) {
                 listener.accept(translated);
+            }
+            if (type == GAMEPAD_AXIS_MOTION) {
+                gamepads.moveAxis(event.get(JAVA_INT, 16), event.get(JAVA_BYTE, 20), event.get(JAVA_SHORT, 24), listener);
             }
         }
     }
@@ -129,10 +138,12 @@ public final class Window implements AutoCloseable {
             case MOUSE_BUTTON_DOWN -> pointer(true);
             case MOUSE_WHEEL -> new Event.Wheel(event.get(JAVA_FLOAT, 28));
             case GAMEPAD_BUTTON_DOWN, GAMEPAD_BUTTON_UP ->
-                    new Event.PadButton(event.get(JAVA_BYTE, 20), event.get(JAVA_BOOLEAN, 21));
-            case GAMEPAD_ADDED -> {
-                Sdl.openGamepad(event.get(JAVA_INT, 16));
-                yield null;
+                    new Event.PadButton(event.get(JAVA_INT, 16), event.get(JAVA_BYTE, 20), event.get(JAVA_BOOLEAN, 21));
+            case JOYSTICK_ADDED, GAMEPAD_ADDED -> gamepads.connect(event.get(JAVA_INT, 16)) ?
+                    new Event.PadConnected(event.get(JAVA_INT, 16)) : null;
+            case GAMEPAD_REMOVED -> {
+                gamepads.disconnect(event.get(JAVA_INT, 16));
+                yield new Event.PadDisconnected(event.get(JAVA_INT, 16));
             }
             case DROP_FILE -> new Event.FileDropped(Path.of(Sdl.string(event.get(ADDRESS, 40))));
             default -> null;

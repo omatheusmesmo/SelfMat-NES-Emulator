@@ -18,8 +18,9 @@ public final class Controller {
         pressed.updateAndGet(state -> down ? state | button.mask() : state & ~button.mask());
     }
 
-    public void releaseAll() {
-        pressed.set(0);
+    /** @param buttons Everything that is held now, as a combination of {@link Button#mask()}. */
+    public void setPressed(int buttons) {
+        pressed.set(buttons);
     }
 
     /**

@@ -9,37 +9,49 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class ControlsTest {
 
     private static final int ALL_CODES = 512;
     private static final int ESCAPE = 0x29;
 
-    @Test
-    @DisplayName("every console button can be pressed on the keyboard and on a gamepad")
-    void coversEveryButton() {
-        Set<Button> onKeyboard = new HashSet<>();
-        Set<Button> onGamepad = new HashSet<>();
-        for (int code = 0; code < ALL_CODES; code++) {
-            Controls.keyButton(code).ifPresent(onKeyboard::add);
-            Controls.padButton(code).ifPresent(onGamepad::add);
-        }
+    private final Bindings bindings = new Bindings();
 
-        assertEquals(Set.of(Button.values()), onKeyboard);
-        assertEquals(Set.of(Button.values()), onGamepad);
+    @Test
+    @DisplayName("both players can press every console button on the keyboard and on a gamepad")
+    void coversEveryButton() {
+        for (int player = 0; player < Bindings.PLAYERS; player++) {
+            Set<Button> onKeyboard = new HashSet<>();
+            Set<Button> onGamepad = new HashSet<>();
+            for (int code = 0; code < ALL_CODES; code++) {
+                bindings.key(player, code).ifPresent(onKeyboard::add);
+                bindings.pad(player, code).ifPresent(onGamepad::add);
+            }
+            assertEquals(Set.of(Button.values()), onKeyboard);
+            assertEquals(Set.of(Button.values()), onGamepad);
+        }
     }
 
     @Test
     @DisplayName("while playing, no key or button is both a console button and a command")
     void gameInputNeverTriggersCommands() {
         for (int code = 0; code < ALL_CODES; code++) {
-            if (Controls.keyButton(code).isPresent()) {
+            if (bindings.usesKey(code)) {
                 assertEquals(Optional.empty(), Controls.keyCommand(code, true));
             }
-            if (Controls.padButton(code).isPresent()) {
+            if (bindings.pad(0, code).isPresent()) {
                 assertEquals(Optional.empty(), Controls.padCommand(code, true));
             }
         }
         assertEquals(Optional.of(Command.MENU), Controls.keyCommand(ESCAPE, true));
+    }
+
+    @Test
+    @DisplayName("the players share no key")
+    void playersShareNoKey() {
+        for (int code = 0; code < ALL_CODES; code++) {
+            assertFalse(bindings.key(0, code).isPresent() && bindings.key(1, code).isPresent());
+        }
     }
 }
