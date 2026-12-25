@@ -1,0 +1,26 @@
+start: This is SelfMat NES, an emulator written in Java. The first time you open it, the library is empty.
+folder: So press O, find your games in the file explorer, and choose their folder. That's it. They are all here.
+library: This is the library. Every game you stop at starts running as its own preview, and its colors light up the window.
+menu: Escape opens the menu of the library. Open a single game, add more folders, or take one out. Your files stay where they are.
+play: Press Enter, and play. This is Blade Buster, a free homebrew game. The glow around the screen comes from the game itself.
+rewind: Made a mistake? Hold R, and time runs backwards. Let go, and try again.
+speed: Hold Tab to go faster, up to eight times. Or press P to freeze the game, and move one frame at a time.
+filters: Press C to change the look of the picture.
+f1: An old cable.
+f2: An arcade monitor.
+f3: Scanlines.
+f4: A handheld screen.
+f5: Smooth shapes.
+f6: Shapes in relief.
+f7: Sharp pixels.
+f8: And the television again.
+states: Save whenever you like. Each slot keeps a picture of where you were, so you always know which one to load.
+cheats: Cheats work too, with Game Genie codes, or memory codes like this one. Now the ships never run out.
+sound1: The sound has options as well. This is a small television speaker.
+sound2: And this is stereo, with the echo of a room.
+screen: Choose the shape of the picture, and how much margin to leave around it.
+controls: Every button can be changed, for two players, on the keyboard or on a gamepad.
+online: You can also play with a friend over the network. One waits, and the other joins.
+debugger: And if you want to see how a game really works, open the debugger. Stop the console, and follow it one instruction at a time.
+console: Games from Europe expect a slower console. So you can choose that too.
+end: SelfMat NES. It opens in a blink, it does not even need Java, and it is free, and open source.
