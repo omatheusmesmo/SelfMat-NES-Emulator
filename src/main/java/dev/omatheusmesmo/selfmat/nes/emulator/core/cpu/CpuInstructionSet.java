@@ -2,9 +2,6 @@ package dev.omatheusmesmo.selfmat.nes.emulator.core.cpu;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.cpu.opcode.*;
 
-import java.util.HashMap;
-import java.util.Map;
-
 import static dev.omatheusmesmo.selfmat.nes.emulator.core.cpu.CpuConstants.*;
 
 /**
@@ -16,7 +13,6 @@ import static dev.omatheusmesmo.selfmat.nes.emulator.core.cpu.CpuConstants.*;
 public class CpuInstructionSet {
 
     private final CPU cpu; // Reference to the CPU instance
-    private final Map<String, InstructionExecutor> instructionExecutors = new HashMap<>();
 
     /**
      * Constructs a new CpuInstructionSet with a reference to the CPU instance.
@@ -24,23 +20,90 @@ public class CpuInstructionSet {
      */
     public CpuInstructionSet(CPU cpu) {
         this.cpu = cpu;
-        setupInstructionExecutors(); // Initialize the instruction dispatch map
     }
 
     /**
-     * Executes the instruction defined by the metadata.
-     * Dispatches the call to the appropriate instruction implementation based on the mnemonic.
-     * @param metadata The InstructionMetadata containing the mnemonic.
-     * @param operand The resolved operand containing address and page crossing info.
+     * Executes an instruction. The switch calls each implementation directly, which ahead-of-time compilers
+     * can inline, unlike a lookup of function objects.
+     * @param mnemonic The instruction to execute.
+     * @param address The resolved operand address. Ignored by the instructions that take none.
      * @return The number of additional CPU cycles consumed.
-     * @throws IllegalStateException if an executor for the mnemonic is not found.
      */
-    public int execute(InstructionMetadata metadata, Operand operand) {
-        InstructionExecutor executor = instructionExecutors.get(metadata.mnemonic());
-        if (executor == null) {
-            throw new IllegalStateException("Executor not found for instruction: " + metadata.mnemonic());
-        }
-        return executor.execute(operand);
+    int execute(Mnemonic mnemonic, int address) {
+        return switch (mnemonic) {
+            case LDA -> lda(address);
+            case LDX -> ldx(address);
+            case LDY -> ldy(address);
+            case STA -> sta(address);
+            case STX -> stx(address);
+            case STY -> sty(address);
+            case INX -> inx(address);
+            case DEX -> dex(address);
+            case INY -> iny(address);
+            case DEY -> dey(address);
+            case INC -> inc(address);
+            case DEC -> dec(address);
+            case JMP -> jmp(address);
+            case JSR -> jsr(address);
+            case RTS -> rts(address);
+            case BRK -> brk(address);
+            case ADC -> adc(address);
+            case SBC -> sbc(address);
+            case AND -> and(address);
+            case ORA -> ora(address);
+            case EOR -> eor(address);
+            case PHA -> pha(address);
+            case PLA -> pla(address);
+            case PHP -> php(address);
+            case PLP -> plp(address);
+            case CLC -> clc(address);
+            case SEC -> sec(address);
+            case CLD -> cld(address);
+            case SED -> sed(address);
+            case CLI -> cli(address);
+            case SEI -> sei(address);
+            case CLV -> clv(address);
+            case CMP -> cmp(address);
+            case CPX -> cpx(address);
+            case CPY -> cpy(address);
+            case TAX -> tax(address);
+            case TAY -> tay(address);
+            case TSX -> tsx(address);
+            case TXA -> txa(address);
+            case TYA -> tya(address);
+            case TXS -> txs(address);
+            case BIT -> bit(address);
+            case ASL -> asl(address);
+            case LSR -> lsr(address);
+            case ROL -> rol(address);
+            case ROR -> ror(address);
+            case RTI -> rti(address);
+            case NOP -> nop(address);
+            case BNE -> bne(address);
+            case BEQ -> beq(address);
+            case BPL -> bpl(address);
+            case BMI -> bmi(address);
+            case BVC -> bvc(address);
+            case BVS -> bvs(address);
+            case BCC -> bcc(address);
+            case BCS -> bcs(address);
+            case LAX -> lax(address);
+            case SAX -> sax(address);
+            case SLO -> slo(address);
+            case RLA -> rla(address);
+            case SRE -> sre(address);
+            case RRA -> rra(address);
+            case DCP -> dcp(address);
+            case ISB -> isb(address);
+            case ANC -> anc(address);
+            case ALR -> alr(address);
+            case ARR -> arr(address);
+            case AXS -> axs(address);
+            case LAS -> las(address);
+            case SHX -> shx(address);
+            case SHY -> shy(address);
+            case UNKNOWN -> throw new IllegalStateException("There is no implementation for unknown opcodes");
+        };
     }
 
     /**
@@ -79,101 +142,101 @@ public class CpuInstructionSet {
 
     // --- Load and Store ---
 
-    public int lda(Operand op) {
-        cpu.accumulator = cpu.read(op.address()) & BYTE_MASK;
+    public int lda(int address) {
+        cpu.accumulator = cpu.read(address) & BYTE_MASK;
         updateNegativeAndZeroFlags(cpu.accumulator);
-        return op.pageCrossed() ? 1 : 0; // LDA gains 1 cycle if page is crossed
+        return cpu.pageCrossed ? 1 : 0; // LDA gains 1 cycle if page is crossed
     }
 
-    public int ldx(Operand op) {
-        cpu.indexX = cpu.read(op.address()) & BYTE_MASK;
+    public int ldx(int address) {
+        cpu.indexX = cpu.read(address) & BYTE_MASK;
         updateNegativeAndZeroFlags(cpu.indexX);
-        return op.pageCrossed() ? 1 : 0;
+        return cpu.pageCrossed ? 1 : 0;
     }
 
-    public int ldy(Operand op) {
-        cpu.indexY = cpu.read(op.address()) & BYTE_MASK;
+    public int ldy(int address) {
+        cpu.indexY = cpu.read(address) & BYTE_MASK;
         updateNegativeAndZeroFlags(cpu.indexY);
-        return op.pageCrossed() ? 1 : 0;
+        return cpu.pageCrossed ? 1 : 0;
     }
 
-    public int sta(Operand op) {
-        cpu.write(op.address(), (byte) (cpu.accumulator & BYTE_MASK));
+    public int sta(int address) {
+        cpu.write(address, (byte) (cpu.accumulator & BYTE_MASK));
         return 0; // STA never adds cycles for page crossing in indexed modes
     }
 
-    public int stx(Operand op) {
-        cpu.write(op.address(), (byte) (cpu.indexX & BYTE_MASK));
+    public int stx(int address) {
+        cpu.write(address, (byte) (cpu.indexX & BYTE_MASK));
         return 0;
     }
 
-    public int sty(Operand op) {
-        cpu.write(op.address(), (byte) (cpu.indexY & BYTE_MASK));
+    public int sty(int address) {
+        cpu.write(address, (byte) (cpu.indexY & BYTE_MASK));
         return 0;
     }
 
     // --- Increment and Decrement ---
 
-    public int inx(Operand op) {
+    public int inx(int address) {
         cpu.indexX = (cpu.indexX + 1) & BYTE_MASK;
         updateNegativeAndZeroFlags(cpu.indexX);
         return 0;
     }
 
-    public int dex(Operand op) {
+    public int dex(int address) {
         cpu.indexX = (cpu.indexX - 1) & BYTE_MASK;
         updateNegativeAndZeroFlags(cpu.indexX);
         return 0;
     }
 
-    public int iny(Operand op) {
+    public int iny(int address) {
         cpu.indexY = (cpu.indexY + 1) & BYTE_MASK;
         updateNegativeAndZeroFlags(cpu.indexY);
         return 0;
     }
 
-    public int dey(Operand op) {
+    public int dey(int address) {
         cpu.indexY = (cpu.indexY - 1) & BYTE_MASK;
         updateNegativeAndZeroFlags(cpu.indexY);
         return 0;
     }
 
-    public int inc(Operand op) {
-        int value = (cpu.read(op.address()) + 1) & BYTE_MASK;
-        cpu.write(op.address(), (byte) value);
+    public int inc(int address) {
+        int value = (cpu.read(address) + 1) & BYTE_MASK;
+        cpu.write(address, (byte) value);
         updateNegativeAndZeroFlags(value);
         return 0;
     }
 
-    public int dec(Operand op) {
-        int value = (cpu.read(op.address()) - 1) & BYTE_MASK;
-        cpu.write(op.address(), (byte) value);
+    public int dec(int address) {
+        int value = (cpu.read(address) - 1) & BYTE_MASK;
+        cpu.write(address, (byte) value);
         updateNegativeAndZeroFlags(value);
         return 0;
     }
 
     // --- Branches and Jumps ---
 
-    public int jmp(Operand op) {
-        cpu.programCounter = op.address();
+    public int jmp(int address) {
+        cpu.programCounter = address;
         return 0;
     }
 
-    public int jsr(Operand op) {
+    public int jsr(int address) {
         // Push PC-1 (High then Low)
         int returnAddr = cpu.programCounter - 1;
         cpu.pushAddress(returnAddr);
-        cpu.programCounter = op.address();
+        cpu.programCounter = address;
         return 0;
     }
 
-    public int rts(Operand op) {
+    public int rts(int address) {
         int returnAddr = cpu.popAddress();
         cpu.programCounter = returnAddr + 1;
         return 0;
     }
 
-    public int brk(Operand op) {
+    public int brk(int address) {
         // BRK is 2 bytes (opcode + padding byte). PC already advanced past the opcode in fetch,
         // so the return address pushed on the stack must skip the padding byte as well.
         cpu.enterInterrupt(cpu.programCounter + 1, true);
@@ -182,64 +245,64 @@ public class CpuInstructionSet {
 
     // --- Arithmetic and Logic ---
 
-    public int adc(Operand op) {
-        int fetched = cpu.read(op.address()) & BYTE_MASK;
+    public int adc(int address) {
+        int fetched = cpu.read(address) & BYTE_MASK;
         int sum = cpu.accumulator + fetched + (cpu.isFlagSet(CARRY_FLAG) ? 1 : 0);
 
         updateArithmeticFlags(sum, cpu.accumulator, fetched, false);
         cpu.accumulator = sum & BYTE_MASK;
-        return op.pageCrossed() ? 1 : 0;
+        return cpu.pageCrossed ? 1 : 0;
     }
 
-    public int sbc(Operand op) {
-        int fetched = cpu.read(op.address()) & BYTE_MASK;
+    public int sbc(int address) {
+        int fetched = cpu.read(address) & BYTE_MASK;
         // SBC is A - M - (1 - C) -> A + (-M - 1) + C -> A + ~M + C
         int inverted = fetched ^ BYTE_MASK;
         int sum = cpu.accumulator + inverted + (cpu.isFlagSet(CARRY_FLAG) ? 1 : 0);
 
         updateArithmeticFlags(sum, cpu.accumulator, fetched, true);
         cpu.accumulator = sum & BYTE_MASK;
-        return op.pageCrossed() ? 1 : 0;
+        return cpu.pageCrossed ? 1 : 0;
     }
 
-    public int and(Operand op) {
-        cpu.accumulator &= cpu.read(op.address()) & BYTE_MASK;
+    public int and(int address) {
+        cpu.accumulator &= cpu.read(address) & BYTE_MASK;
         updateNegativeAndZeroFlags(cpu.accumulator);
-        return op.pageCrossed() ? 1 : 0;
+        return cpu.pageCrossed ? 1 : 0;
     }
 
-    public int ora(Operand op) {
-        cpu.accumulator |= cpu.read(op.address()) & BYTE_MASK;
+    public int ora(int address) {
+        cpu.accumulator |= cpu.read(address) & BYTE_MASK;
         updateNegativeAndZeroFlags(cpu.accumulator);
-        return op.pageCrossed() ? 1 : 0;
+        return cpu.pageCrossed ? 1 : 0;
     }
 
-    public int eor(Operand op) {
-        cpu.accumulator ^= cpu.read(op.address()) & BYTE_MASK;
+    public int eor(int address) {
+        cpu.accumulator ^= cpu.read(address) & BYTE_MASK;
         updateNegativeAndZeroFlags(cpu.accumulator);
-        return op.pageCrossed() ? 1 : 0;
+        return cpu.pageCrossed ? 1 : 0;
     }
 
     // --- Stack Operations ---
 
-    public int pha(Operand op) {
+    public int pha(int address) {
         cpu.push((byte) cpu.accumulator);
         return 0;
     }
 
-    public int pla(Operand op) {
+    public int pla(int address) {
         cpu.accumulator = cpu.pop() & BYTE_MASK;
         updateNegativeAndZeroFlags(cpu.accumulator);
         return 0;
     }
 
-    public int php(Operand op) {
+    public int php(int address) {
         // PHP always pushes with Break (B) and Unused (U) flags set
         cpu.push((byte) (cpu.statusRegister | BREAK_COMMAND | UNUSED_FLAG));
         return 0;
     }
 
-    public int plp(Operand op) {
+    public int plp(int address) {
         // Pull into status, but ignore Unused (U) and Break (B) bits from stack
         // U is always 1, B usually ignored/cleared in register
         int pulled = cpu.pop() & BYTE_MASK;
@@ -251,53 +314,53 @@ public class CpuInstructionSet {
 
     // Handle Processor Flags
 
-    public int clc(Operand op) {
+    public int clc(int address) {
         cpu.setFlag(CARRY_FLAG, false);
         return 0;
     }
 
-    public int sec(Operand op) {
+    public int sec(int address) {
         cpu.setFlag(CARRY_FLAG, true);
         return 0;
     }
 
-    public int cld(Operand op) {
+    public int cld(int address) {
         cpu.setFlag(DECIMAL_MODE, false);
         return 0;
     }
 
-    public int sed(Operand op) {
+    public int sed(int address) {
         cpu.setFlag(DECIMAL_MODE, true);
         return 0;
     }
 
-    public int cli(Operand op) {
+    public int cli(int address) {
         cpu.setFlag(INTERRUPT_DISABLE, false);
         return 0;
     }
 
-    public int sei(Operand op) {
+    public int sei(int address) {
         cpu.setFlag(INTERRUPT_DISABLE, true);
         return 0;
     }
 
-    public int clv(Operand op) {
+    public int clv(int address) {
         cpu.setFlag(OVERFLOW_FLAG, false);
         return 0;
     }
 
-    public int cmp(Operand op) {
-        int fetched = cpu.read(op.address()) & BYTE_MASK;
+    public int cmp(int address) {
+        int fetched = cpu.read(address) & BYTE_MASK;
         int result = cpu.accumulator - fetched;
 
         // Set flags based on the comparison
         cpu.setFlag(CARRY_FLAG, cpu.accumulator >= fetched);
         updateNegativeAndZeroFlags(result);
-        return op.pageCrossed() ? 1 : 0;
+        return cpu.pageCrossed ? 1 : 0;
     }
 
-    public int cpx(Operand op) {
-        int fetched = cpu.read(op.address()) & BYTE_MASK;
+    public int cpx(int address) {
+        int fetched = cpu.read(address) & BYTE_MASK;
         int result = cpu.indexX - fetched;
 
         // Set flags based on the comparison
@@ -306,8 +369,8 @@ public class CpuInstructionSet {
         return 0;
     }
 
-    public int cpy(Operand op) {
-        int fetched = cpu.read(op.address()) & BYTE_MASK;
+    public int cpy(int address) {
+        int fetched = cpu.read(address) & BYTE_MASK;
         int result = cpu.indexY - fetched;
 
         // Set flags based on the comparison
@@ -316,112 +379,112 @@ public class CpuInstructionSet {
         return 0;
     }
 
-    public int tax(Operand op) {
+    public int tax(int address) {
         cpu.indexX = cpu.accumulator;
         updateNegativeAndZeroFlags(cpu.indexX);
         return 0;
     }
 
-    public int tay(Operand op) {
+    public int tay(int address) {
         cpu.indexY = cpu.accumulator;
         updateNegativeAndZeroFlags(cpu.indexY);
         return 0;
     }
 
-    public int tsx(Operand op) {
+    public int tsx(int address) {
         cpu.indexX = cpu.stackPointer;
         updateNegativeAndZeroFlags(cpu.indexX);
         return 0;
     }
 
-    public int txa(Operand op) {
+    public int txa(int address) {
         cpu.accumulator = cpu.indexX;
         updateNegativeAndZeroFlags(cpu.accumulator);
         return 0;
     }
 
-    public int tya(Operand op) {
+    public int tya(int address) {
         cpu.accumulator = cpu.indexY;
         updateNegativeAndZeroFlags(cpu.accumulator);
         return 0;
     }
 
-    public int txs(Operand op) {
+    public int txs(int address) {
         cpu.stackPointer = cpu.indexX;
         return 0;
     }
 
-    public int bit(Operand op) {
-        int value = cpu.read(op.address()) & BYTE_MASK;
+    public int bit(int address) {
+        int value = cpu.read(address) & BYTE_MASK;
         cpu.setFlag(NEGATIVE_FLAG, (value & NEGATIVE_FLAG) != INITIAL_VALUE);
         cpu.setFlag(OVERFLOW_FLAG, (value & OVERFLOW_FLAG) != INITIAL_VALUE); // V flag is bit 6 of the operand
         cpu.setFlag(ZERO_FLAG, (cpu.accumulator & value) == INITIAL_VALUE);
         return 0;
     }
 
-    public int asl(Operand op) {
-        if (op.address() == ACCUMULATOR_SENTINEL) {
+    public int asl(int address) {
+        if (address == ACCUMULATOR_SENTINEL) {
             cpu.setFlag(CARRY_FLAG, (cpu.accumulator & NEGATIVE_FLAG) != INITIAL_VALUE);
             cpu.accumulator = (cpu.accumulator << 1) & BYTE_MASK;
             updateNegativeAndZeroFlags(cpu.accumulator);
         } else {
-            int value = cpu.read(op.address()) & BYTE_MASK;
+            int value = cpu.read(address) & BYTE_MASK;
             cpu.setFlag(CARRY_FLAG, (value & NEGATIVE_FLAG) != INITIAL_VALUE);
             value = (value << 1) & BYTE_MASK;
-            cpu.write(op.address(), (byte) value);
+            cpu.write(address, (byte) value);
             updateNegativeAndZeroFlags(value);
         }
         return 0;
     }
 
-    public int lsr(Operand op) {
-        if (op.address() == ACCUMULATOR_SENTINEL) {
+    public int lsr(int address) {
+        if (address == ACCUMULATOR_SENTINEL) {
             cpu.setFlag(CARRY_FLAG, (cpu.accumulator & CARRY_FLAG) != INITIAL_VALUE);
             cpu.accumulator = (cpu.accumulator >> 1) & BYTE_MASK;
             updateNegativeAndZeroFlags(cpu.accumulator);
         } else {
-            int value = cpu.read(op.address()) & BYTE_MASK;
+            int value = cpu.read(address) & BYTE_MASK;
             cpu.setFlag(CARRY_FLAG, (value & CARRY_FLAG) != INITIAL_VALUE);
             value = (value >> 1) & BYTE_MASK;
-            cpu.write(op.address(), (byte) value);
+            cpu.write(address, (byte) value);
             updateNegativeAndZeroFlags(value);
         }
         return 0;
     }
 
-    public int rol(Operand op) {
+    public int rol(int address) {
         boolean oldCarry = cpu.isFlagSet(CARRY_FLAG);
-        if (op.address() == ACCUMULATOR_SENTINEL) {
+        if (address == ACCUMULATOR_SENTINEL) {
             cpu.setFlag(CARRY_FLAG, (cpu.accumulator & NEGATIVE_FLAG) != INITIAL_VALUE);
             cpu.accumulator = ((cpu.accumulator << 1) | (oldCarry ? 1 : 0)) & BYTE_MASK;
             updateNegativeAndZeroFlags(cpu.accumulator);
         } else {
-            int value = cpu.read(op.address()) & BYTE_MASK;
+            int value = cpu.read(address) & BYTE_MASK;
             cpu.setFlag(CARRY_FLAG, (value & NEGATIVE_FLAG) != INITIAL_VALUE);
             value = ((value << 1) | (oldCarry ? 1 : 0)) & BYTE_MASK;
-            cpu.write(op.address(), (byte) value);
+            cpu.write(address, (byte) value);
             updateNegativeAndZeroFlags(value);
         }
         return 0;
     }
 
-    public int ror(Operand op) {
+    public int ror(int address) {
         boolean oldCarry = cpu.isFlagSet(CARRY_FLAG);
-        if (op.address() == ACCUMULATOR_SENTINEL) {
+        if (address == ACCUMULATOR_SENTINEL) {
             cpu.setFlag(CARRY_FLAG, (cpu.accumulator & CARRY_FLAG) != INITIAL_VALUE);
             cpu.accumulator = ((cpu.accumulator >> 1) | (oldCarry ? NEGATIVE_FLAG : 0)) & BYTE_MASK;
             updateNegativeAndZeroFlags(cpu.accumulator);
         } else {
-            int value = cpu.read(op.address()) & BYTE_MASK;
+            int value = cpu.read(address) & BYTE_MASK;
             cpu.setFlag(CARRY_FLAG, (value & CARRY_FLAG) != INITIAL_VALUE);
             value = ((value >> 1) | (oldCarry ? NEGATIVE_FLAG : 0)) & BYTE_MASK;
-            cpu.write(op.address(), (byte) value);
+            cpu.write(address, (byte) value);
             updateNegativeAndZeroFlags(value);
         }
         return 0;
     }
 
-    public int rti(Operand op) {
+    public int rti(int address) {
         // Pull Status first (but ignore B and U bits)
         int pulledStatus = cpu.pop() & BYTE_MASK;
         cpu.statusRegister = pulledStatus;
@@ -436,8 +499,8 @@ public class CpuInstructionSet {
     /**
      * Does nothing. The unofficial forms with an operand still take the extra cycle of an indexed read.
      */
-    public int nop(Operand op) {
-        return op.pageCrossed() ? 1 : 0;
+    public int nop(int address) {
+        return cpu.pageCrossed ? 1 : 0;
     }
 
     // --- Unofficial Instructions ---
@@ -446,70 +509,70 @@ public class CpuInstructionSet {
      * LDA and LDX at once. Most unofficial instructions are two official ones that the decoder triggers together,
      * so they are composed the same way here.
      */
-    public int lax(Operand op) {
-        int extraCycles = lda(op);
+    public int lax(int address) {
+        int extraCycles = lda(address);
         cpu.indexX = cpu.accumulator;
         return extraCycles;
     }
 
-    public int sax(Operand op) {
-        cpu.write(op.address(), (byte) (cpu.accumulator & cpu.indexX));
+    public int sax(int address) {
+        cpu.write(address, (byte) (cpu.accumulator & cpu.indexX));
         return 0;
     }
 
-    public int slo(Operand op) {
-        asl(op);
-        ora(op);
+    public int slo(int address) {
+        asl(address);
+        ora(address);
         return 0;
     }
 
-    public int rla(Operand op) {
-        rol(op);
-        and(op);
+    public int rla(int address) {
+        rol(address);
+        and(address);
         return 0;
     }
 
-    public int sre(Operand op) {
-        lsr(op);
-        eor(op);
+    public int sre(int address) {
+        lsr(address);
+        eor(address);
         return 0;
     }
 
-    public int rra(Operand op) {
-        ror(op);
-        adc(op);
+    public int rra(int address) {
+        ror(address);
+        adc(address);
         return 0;
     }
 
-    public int dcp(Operand op) {
-        dec(op);
-        cmp(op);
+    public int dcp(int address) {
+        dec(address);
+        cmp(address);
         return 0;
     }
 
-    public int isb(Operand op) {
-        inc(op);
-        sbc(op);
+    public int isb(int address) {
+        inc(address);
+        sbc(address);
         return 0;
     }
 
-    public int anc(Operand op) {
-        and(op);
+    public int anc(int address) {
+        and(address);
         cpu.setFlag(CARRY_FLAG, cpu.isFlagSet(NEGATIVE_FLAG));
         return 0;
     }
 
-    public int alr(Operand op) {
-        and(op);
-        return lsr(new Operand(ACCUMULATOR_SENTINEL, false));
+    public int alr(int address) {
+        and(address);
+        return lsr(ACCUMULATOR_SENTINEL);
     }
 
     /**
      * AND followed by ROR A, except that carry and overflow come from the adder: bit 6, and bit 6 XOR bit 5.
      */
-    public int arr(Operand op) {
-        and(op);
-        ror(new Operand(ACCUMULATOR_SENTINEL, false));
+    public int arr(int address) {
+        and(address);
+        ror(ACCUMULATOR_SENTINEL);
         int bit6 = (cpu.accumulator >> 6) & 1;
         int bit5 = (cpu.accumulator >> 5) & 1;
         cpu.setFlag(CARRY_FLAG, bit6 == 1);
@@ -520,192 +583,85 @@ public class CpuInstructionSet {
     /**
      * X = (A AND X) - operand, comparing like CMP: the incoming carry is ignored.
      */
-    public int axs(Operand op) {
+    public int axs(int address) {
         int masked = cpu.accumulator & cpu.indexX;
-        int fetched = cpu.read(op.address()) & BYTE_MASK;
+        int fetched = cpu.read(address) & BYTE_MASK;
         cpu.setFlag(CARRY_FLAG, masked >= fetched);
         cpu.indexX = (masked - fetched) & BYTE_MASK;
         updateNegativeAndZeroFlags(cpu.indexX);
         return 0;
     }
 
-    public int las(Operand op) {
-        int value = cpu.read(op.address()) & cpu.stackPointer;
+    public int las(int address) {
+        int value = cpu.read(address) & cpu.stackPointer;
         cpu.accumulator = value;
         cpu.indexX = value;
         cpu.stackPointer = value;
         updateNegativeAndZeroFlags(value);
-        return op.pageCrossed() ? 1 : 0;
+        return cpu.pageCrossed ? 1 : 0;
     }
 
-    public int shx(Operand op) {
-        return storeAndHighByte(op, cpu.indexX);
+    public int shx(int address) {
+        return storeAndHighByte(address, cpu.indexX);
     }
 
-    public int shy(Operand op) {
-        return storeAndHighByte(op, cpu.indexY);
+    public int shy(int address) {
+        return storeAndHighByte(address, cpu.indexY);
     }
 
     /**
      * Stores the register ANDed with the high byte of the base address plus one. When the index crosses a
      * page, the stored value also replaces the high byte of the target address.
      */
-    private int storeAndHighByte(Operand op, int register) {
-        int highBytePlusOne = (op.address() >> BITS_PER_BYTE) + (op.pageCrossed() ? 0 : 1);
+    private int storeAndHighByte(int address, int register) {
+        int highBytePlusOne = (address >> BITS_PER_BYTE) + (cpu.pageCrossed ? 0 : 1);
         int value = register & highBytePlusOne & BYTE_MASK;
-        int address = op.pageCrossed() ? value << BITS_PER_BYTE | op.address() & BYTE_MASK : op.address();
-        cpu.write(address, (byte) value);
+        int target = cpu.pageCrossed ? value << BITS_PER_BYTE | address & BYTE_MASK : address;
+        cpu.write(target, (byte) value);
         return 0;
     }
 
-    private int branchIf(boolean condition, Operand op){
+    private int branchIf(boolean condition, int address){
         if (condition) {
             int extraCycles = 1;
-            if (op.pageCrossed()) {
+            if (cpu.pageCrossed) {
                 extraCycles++;
             }
-            cpu.programCounter = op.address();
+            cpu.programCounter = address;
             return extraCycles;
         }
         return 0;
     }
 
-    public int bne(Operand op) {
-        return branchIf(!cpu.isFlagSet(ZERO_FLAG), op);
+    public int bne(int address) {
+        return branchIf(!cpu.isFlagSet(ZERO_FLAG), address);
     }
 
-    public int beq(Operand op) {
-        return branchIf(cpu.isFlagSet(ZERO_FLAG), op);
+    public int beq(int address) {
+        return branchIf(cpu.isFlagSet(ZERO_FLAG), address);
     }
 
-    public int bpl(Operand op) {
-        return branchIf(!cpu.isFlagSet(NEGATIVE_FLAG), op);
+    public int bpl(int address) {
+        return branchIf(!cpu.isFlagSet(NEGATIVE_FLAG), address);
     }
 
-    public int bmi(Operand op) {
-        return branchIf(cpu.isFlagSet(NEGATIVE_FLAG), op);
+    public int bmi(int address) {
+        return branchIf(cpu.isFlagSet(NEGATIVE_FLAG), address);
     }
 
-    public int bvc(Operand op) {
-        return branchIf(!cpu.isFlagSet(OVERFLOW_FLAG), op);
+    public int bvc(int address) {
+        return branchIf(!cpu.isFlagSet(OVERFLOW_FLAG), address);
     }
 
-    public int bvs(Operand op) {
-        return branchIf(cpu.isFlagSet(OVERFLOW_FLAG), op);
+    public int bvs(int address) {
+        return branchIf(cpu.isFlagSet(OVERFLOW_FLAG), address);
     }
 
-    public int bcc(Operand op) {
-        return branchIf(!cpu.isFlagSet(CARRY_FLAG), op);
+    public int bcc(int address) {
+        return branchIf(!cpu.isFlagSet(CARRY_FLAG), address);
     }
 
-    public int bcs(Operand op) {
-        return branchIf(cpu.isFlagSet(CARRY_FLAG), op);
-    }
-
-    // --- Dispatching Logic ---
-
-    /**
-     * Sets up the map of instruction mnemonics to their respective execution logic.
-     * This method is called once during the construction of CpuInstructionSet.
-     */
-    private void setupInstructionExecutors() {
-        // Load and Store
-        instructionExecutors.put("LDA", this::lda);
-        instructionExecutors.put("LDX", this::ldx);
-        instructionExecutors.put("LDY", this::ldy);
-        instructionExecutors.put("STA", this::sta);
-        instructionExecutors.put("STX", this::stx);
-        instructionExecutors.put("STY", this::sty);
-
-        // Increment/Decrement
-        instructionExecutors.put("INX", this::inx);
-        instructionExecutors.put("DEX", this::dex);
-        instructionExecutors.put("INY", this::iny);
-        instructionExecutors.put("DEY", this::dey);
-        instructionExecutors.put("INC", this::inc);
-        instructionExecutors.put("DEC", this::dec);
-
-        // Branches and Jumps
-        instructionExecutors.put("JMP", this::jmp);
-        instructionExecutors.put("JSR", this::jsr);
-        instructionExecutors.put("RTS", this::rts);
-        instructionExecutors.put("BRK", this::brk);
-
-        // Arithmetic and Logic
-        instructionExecutors.put("ADC", this::adc);
-        instructionExecutors.put("SBC", this::sbc);
-        instructionExecutors.put("AND", this::and);
-        instructionExecutors.put("ORA", this::ora);
-        instructionExecutors.put("EOR", this::eor);
-
-        // Stack Operations
-        instructionExecutors.put("PHA", this::pha);
-        instructionExecutors.put("PLA", this::pla);
-        instructionExecutors.put("PHP", this::php);
-        instructionExecutors.put("PLP", this::plp);
-
-        // Status Flag Changes
-        instructionExecutors.put("CLC", this::clc);
-        instructionExecutors.put("SEC", this::sec);
-        instructionExecutors.put("CLD", this::cld);
-        instructionExecutors.put("SED", this::sed);
-        instructionExecutors.put("CLI", this::cli);
-        instructionExecutors.put("SEI", this::sei);
-        instructionExecutors.put("CLV", this::clv);
-
-        // Comparisons
-        instructionExecutors.put("CMP", this::cmp);
-        instructionExecutors.put("CPX", this::cpx);
-        instructionExecutors.put("CPY", this::cpy);
-
-        // Register Transfers
-        instructionExecutors.put("TAX", this::tax);
-        instructionExecutors.put("TAY", this::tay);
-        instructionExecutors.put("TSX", this::tsx);
-        instructionExecutors.put("TXA", this::txa);
-        instructionExecutors.put("TYA", this::tya);
-        instructionExecutors.put("TXS", this::txs);
-
-        // Bit Test
-        instructionExecutors.put("BIT", this::bit);
-
-        // Shifts and Rotates
-        instructionExecutors.put("ASL", this::asl);
-        instructionExecutors.put("LSR", this::lsr);
-        instructionExecutors.put("ROL", this::rol);
-        instructionExecutors.put("ROR", this::ror);
-
-        // Return from Interrupt
-        instructionExecutors.put("RTI", this::rti);
-
-        // No Operation
-        instructionExecutors.put("NOP", this::nop);
-
-        // Branch Instructions
-        instructionExecutors.put("BNE", this::bne);
-        instructionExecutors.put("BEQ", this::beq);
-        instructionExecutors.put("BPL", this::bpl);
-        instructionExecutors.put("BMI", this::bmi);
-        instructionExecutors.put("BVC", this::bvc);
-        instructionExecutors.put("BVS", this::bvs);
-        instructionExecutors.put("BCC", this::bcc);
-        instructionExecutors.put("BCS", this::bcs);
-
-        // Unofficial Instructions
-        instructionExecutors.put("LAX", this::lax);
-        instructionExecutors.put("SAX", this::sax);
-        instructionExecutors.put("SLO", this::slo);
-        instructionExecutors.put("RLA", this::rla);
-        instructionExecutors.put("SRE", this::sre);
-        instructionExecutors.put("RRA", this::rra);
-        instructionExecutors.put("DCP", this::dcp);
-        instructionExecutors.put("ISB", this::isb);
-        instructionExecutors.put("ANC", this::anc);
-        instructionExecutors.put("ALR", this::alr);
-        instructionExecutors.put("ARR", this::arr);
-        instructionExecutors.put("AXS", this::axs);
-        instructionExecutors.put("LAS", this::las);
-        instructionExecutors.put("SHX", this::shx);
-        instructionExecutors.put("SHY", this::shy);
+    public int bcs(int address) {
+        return branchIf(cpu.isFlagSet(CARRY_FLAG), address);
     }
 }

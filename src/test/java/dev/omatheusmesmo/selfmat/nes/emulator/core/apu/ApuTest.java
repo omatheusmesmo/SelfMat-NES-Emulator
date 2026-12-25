@@ -255,8 +255,8 @@ class ApuTest {
     @Test
     @DisplayName("the mixer output is within 0 and 1 and matches the documented full-volume pulse level")
     void mixerRange() {
-        assertEquals(0, Apu.mix(0, 0, 0, 0, 0));
-        assertEquals(0.258, Apu.mix(15, 15, 0, 0, 0), 0.001);
-        assertTrue(Apu.mix(15, 15, 15, 15, 127) <= 1.01);
+        assertEquals(0, new Mixer().level(0, 0, 0, 0, 0));
+        assertEquals(0.258, new Mixer().level(15, 15, 0, 0, 0), 0.001);
+        assertTrue(new Mixer().level(15, 15, 15, 15, 127) <= 1.01);
     }
 }

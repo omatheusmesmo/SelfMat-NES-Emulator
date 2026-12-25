@@ -30,6 +30,7 @@ public final class Apu {
     private final TriangleChannel triangle = new TriangleChannel();
     private final NoiseChannel noise = new NoiseChannel();
     private final DmcChannel dmc;
+    private final Mixer mixer = new Mixer();
     private final SampleBuffer samples = new SampleBuffer();
 
     private boolean oddCycle;
@@ -62,7 +63,7 @@ public final class Apu {
             pulse2.clockTimer();
         }
         oddCycle = !oddCycle;
-        samples.add(mix(pulse1.output(), pulse2.output(), triangle.output(), noise.output(), dmc.output()));
+        samples.add(mixer.level(pulse1.output(), pulse2.output(), triangle.output(), noise.output(), dmc.output()));
     }
 
     /**
@@ -189,17 +190,5 @@ public final class Apu {
         pulse2.clockHalfFrame();
         triangle.clockHalfFrame();
         noise.clockHalfFrame();
-    }
-
-    /**
-     * Combines the channels with the formula of the console's nonlinear mixer.
-     * @return The output level, from 0 to about 1.
-     */
-    static double mix(int pulse1, int pulse2, int triangle, int noise, int dmc) {
-        double pulses = pulse1 + pulse2;
-        double others = triangle / 8227.0 + noise / 12241.0 + dmc / 22638.0;
-        double pulseLevel = pulses == 0 ? 0 : 95.88 / (8128 / pulses + 100);
-        double otherLevel = others == 0 ? 0 : 159.79 / (1 / others + 100);
-        return pulseLevel + otherLevel;
     }
 }
