@@ -292,7 +292,7 @@ final class Stage {
 
     private void drawEmptyLibrary(float x, float alpha) {
         canvas.text(Font.TITLE, "No games here yet", x, LIST_TOP + 40, Theme.TEXT, alpha);
-        canvas.text(Font.BODY, "Drop a .nes file or a folder on this", x, LIST_TOP + 98, Theme.SOFT, alpha);
+        canvas.text(Font.BODY, "Drop a game or a folder on this", x, LIST_TOP + 98, Theme.SOFT, alpha);
         canvas.text(Font.BODY, "window, or press O to choose a folder.", x, LIST_TOP + 124, Theme.SOFT, alpha);
     }
 
@@ -304,6 +304,11 @@ final class Stage {
             float width = preview.w + 2 * FRAME;
             canvas.text(Font.TITLE, canvas.fit(Font.TITLE, rom.title(), width), x, y, Theme.TEXT, alpha);
             float chip = x;
+            if (rom.isDisk()) {
+                chip = drawChip(rom.board(), chip, y + 56, Theme.CREAM, alpha);
+                drawChip(rom.diskSides() == 1 ? "1 side" : rom.diskSides() + " sides", chip, y + 56, Theme.SOFT, alpha);
+                return;
+            }
             chip = drawChip("Mapper " + rom.mapper(), chip, y + 56, Theme.CREAM, alpha);
             chip = drawChip("PRG " + rom.prgKilobytes() + " KB", chip, y + 56, Theme.SOFT, alpha);
             chip = drawChip(rom.chrKilobytes() == 0 ? "CHR RAM" : "CHR " + rom.chrKilobytes() + " KB", chip, y + 56, Theme.SOFT, alpha);

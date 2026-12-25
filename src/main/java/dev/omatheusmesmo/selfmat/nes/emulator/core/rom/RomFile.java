@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -14,7 +15,7 @@ import java.util.zip.ZipInputStream;
  */
 public final class RomFile {
 
-    private static final String ROM = ".nes";
+    private static final List<String> ROMS = List.of(".nes", ".fds");
     private static final String ARCHIVE = ".zip";
 
     private RomFile() {
@@ -23,7 +24,11 @@ public final class RomFile {
     /** @return Whether the name of the file is the one of a ROM or of an archive that may hold one. */
     public static boolean isCandidate(Path file) {
         String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
-        return name.endsWith(ROM) || name.endsWith(ARCHIVE);
+        return isRom(name) || name.endsWith(ARCHIVE);
+    }
+
+    private static boolean isRom(String name) {
+        return ROMS.stream().anyMatch(name.toLowerCase(Locale.ROOT)::endsWith);
     }
 
     /**
@@ -38,7 +43,7 @@ public final class RomFile {
         ZipInputStream archive = new ZipInputStream(input);
         try {
             for (ZipEntry entry = archive.getNextEntry(); entry != null; entry = archive.getNextEntry()) {
-                if (entry.getName().toLowerCase(Locale.ROOT).endsWith(ROM)) {
+                if (isRom(entry.getName())) {
                     return archive;
                 }
             }

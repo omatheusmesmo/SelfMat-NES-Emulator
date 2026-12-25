@@ -251,6 +251,7 @@ public final class App {
             case MUTE -> toggleMute();
             case SCREENSHOT -> takeScreenshot();
             case DEBUGGER -> toggleDebugger();
+            case TURN_DISK -> turnDisk();
             case SAVE_STATE -> saveState(slot);
             case LOAD_STATE -> loadState(slot);
             default -> {
@@ -260,6 +261,13 @@ public final class App {
                     executeInGame(command);
                 }
             }
+        }
+    }
+
+    private void turnDisk() {
+        if (mode != Mode.LIBRARY && session.canChangeDisk()) {
+            session.changeDisk(1);
+            announce(session.diskSide());
         }
     }
 

@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.disk.DiskImage;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.disk.RamAdapter;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.MapperManager;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.NESFileHeader;
@@ -19,9 +21,10 @@ import java.util.stream.Collectors;
 
 /**
  * A ROM file in the library, described by its header.
+ * @param diskSides How many sides its disks have, or 0 for a cartridge.
  */
 record RomEntry(Path path, String title, int mapper, int prgKilobytes, int chrKilobytes, boolean battery,
-                Region region, boolean zapper) {
+                Region region, boolean zapper, int diskSides) {
 
     private static final int HEADER_BYTES = 16;
     private static final Pattern TAGS = Pattern.compile("[(\\[]([^)\\]]*)[)\\]]");
@@ -41,8 +44,13 @@ record RomEntry(Path path, String title, int mapper, int prgKilobytes, int chrKi
      */
     static Optional<RomEntry> read(Path path) {
         try (InputStream input = RomFile.open(path)) {
+            byte[] start = input.readNBytes(HEADER_BYTES);
+            if (DiskImage.matches(start)) {
+                return Optional.of(new RomEntry(path, titleOf(path), RamAdapter.MAPPER_NUMBER, 0, 0, true, Region.NTSC, false,
+                        DiskImage.read(start, input).sides()));
+            }
             List<Byte> bytes = new ArrayList<>(HEADER_BYTES);
-            for (byte value : input.readNBytes(HEADER_BYTES)) {
+            for (byte value : start) {
                 bytes.add(value);
             }
             if (bytes.size() < HEADER_BYTES) {
@@ -54,18 +62,22 @@ record RomEntry(Path path, String title, int mapper, int prgKilobytes, int chrKi
             }
             return Optional.of(new RomEntry(path, titleOf(path), header.getMapperNumber(),
                     header.getPrgRomSize(), header.getChrRomSize(), header.usesBattery(),
-                    header.getRegion().orElseGet(() -> regionOf(path)), header.usesZapper()));
+                    header.getRegion().orElseGet(() -> regionOf(path)), header.usesZapper(), 0));
         } catch (IOException | IllegalArgumentException e) {
             return Optional.empty();
         }
     }
 
     boolean isSupported() {
-        return MapperManager.isSupported(mapper);
+        return isDisk() || MapperManager.isSupported(mapper);
+    }
+
+    boolean isDisk() {
+        return diskSides > 0;
     }
 
     String board() {
-        return BOARDS.getOrDefault(mapper, "Mapper " + mapper);
+        return isDisk() ? "Disk System" : BOARDS.getOrDefault(mapper, "Mapper " + mapper);
     }
 
     /**
@@ -83,7 +95,7 @@ record RomEntry(Path path, String title, int mapper, int prgKilobytes, int chrKi
      * Turns a file name into a title, without the extension and the region and dump tags in brackets.
      */
     static String titleOf(Path path) {
-        String name = path.getFileName().toString().replaceFirst("(?i)\\.(nes|zip)$", "");
+        String name = path.getFileName().toString().replaceFirst("(?i)\\.(nes|fds|zip)$", "");
         String title = name.replaceAll("[(\\[][^)\\]]*[)\\]]", " ").replace('_', ' ').replaceAll("\\s+", " ").strip();
         return title.isEmpty() ? name : title;
     }

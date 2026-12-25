@@ -40,7 +40,8 @@ final class Controls {
             0x41, Command.LOAD_STATE,
             0x10, Command.MUTE,
             0x45, Command.SCREENSHOT,
-            0x43, Command.DEBUGGER);
+            0x43, Command.DEBUGGER,
+            0x3F, Command.TURN_DISK);
 
     private static final Map<Integer, Command> PAD_COMMANDS = Map.ofEntries(
             Map.entry(PadCode.SOUTH, Command.CONFIRM),
