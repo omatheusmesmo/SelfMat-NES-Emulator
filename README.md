@@ -44,6 +44,20 @@ The library plays the selected game silently as its own preview. Press Enter to 
 | F11 | Fullscreen |
 | O | Choose a folder (library only) |
 
+### Native executable
+
+With [GraalVM 25](https://www.graalvm.org/) the emulator can be compiled ahead of time. The result does not need Java, but it still needs SDL3.
+
+```bash
+sdk env install
+mvn -Pnative package
+./target/selfmat-nes path/to/games
+```
+
+`.sdkmanrc` selects the GraalVM version for [SDKMAN](https://sdkman.io/). The build takes a few minutes and about 3 GB of memory. The executable runs on other machines with the same operating system and architecture. To use every instruction of your own processor instead, add `-Dnative.march=native`.
+
+Every C function called through the Foreign Function & Memory API has its signature listed in `src/main/resources/META-INF/native-image`. After binding a new one, add its signature there, or record it by running the jar with `-agentlib:native-image-agent`.
+
 ### Interface
 
 There is no UI toolkit and no JNI: the interface is drawn by Java, which calls SDL3 through the Foreign Function & Memory API. The CRT effect is a shader that runs on the GPU, and the emulator works without it where SDL has no GPU renderer.
