@@ -44,6 +44,7 @@ final class Stage {
     private static final double LIGHT_SPEED = 3.5;
 
     private final Canvas canvas;
+    private final DebuggerScreen debugger;
     private final int[] picture = new int[Ppu.SCREEN_WIDTH * Ppu.SCREEN_HEIGHT];
     private final float[] light = new float[3];
 
@@ -59,6 +60,7 @@ final class Stage {
     private float menuScroll;
     private float gameShare;
     private float pauseShare;
+    private float debugShare;
     private float pictureShare;
 
     private float pictureRatio;
@@ -70,8 +72,9 @@ final class Stage {
     private float listBottom;
     private float menuTop;
 
-    Stage(Canvas canvas) {
+    Stage(Canvas canvas, DebuggerScreen debugger) {
         this.canvas = canvas;
+        this.debugger = debugger;
     }
 
     void draw(App app, double seconds) {
@@ -99,6 +102,9 @@ final class Stage {
             drawFooter(libraryAlpha);
         }
         drawScreen(app, screen);
+        if (debugShare > 0.01f && app.session() != null) {
+            debugger.draw(app.session(), debugShare);
+        }
         if (pauseShare > 0.01f && shownMenu != null) {
             drawPauseMenu(app);
         }
@@ -185,6 +191,7 @@ final class Stage {
         }
         noticeShare = approach(noticeShare, notice.isEmpty() ? 0 : 1, SCREEN_SPEED, seconds);
         pauseShare = approach(pauseShare, app.mode() == App.Mode.PAUSED ? 1 : 0, SCREEN_SPEED, seconds);
+        debugShare = approach(debugShare, app.mode() == App.Mode.DEBUGGING ? 1 : 0, SCREEN_SPEED, seconds);
     }
 
     /** The last menu stays while it fades out. */
@@ -341,8 +348,13 @@ final class Stage {
     private Box screenBox() {
         Box from = previewBox();
         Box to = gameBox();
-        return new Box(mix(from.x, to.x, gameShare), mix(from.y, to.y, gameShare),
-                mix(from.w, to.w, gameShare), mix(from.h, to.h, gameShare));
+        Box screen = between(from, to, gameShare);
+        float height = DebuggerScreen.PICTURE_WIDTH / pictureRatio;
+        return between(screen, new Box(DebuggerScreen.MARGIN, DebuggerScreen.TOP, DebuggerScreen.PICTURE_WIDTH, height), debugShare);
+    }
+
+    private static Box between(Box from, Box to, float share) {
+        return new Box(mix(from.x, to.x, share), mix(from.y, to.y, share), mix(from.w, to.w, share), mix(from.h, to.h, share));
     }
 
     /** The light that the picture casts on the wall behind the screen. */

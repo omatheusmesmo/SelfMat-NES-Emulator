@@ -103,13 +103,23 @@ public class Mmc5Mapper extends Mapper {
         if ((address & ~1) == NMI_VECTOR) {
             leavePicture();
         }
-        int window = address >> 13 & 0b11;
-        int index = prgOffsets[window] + (address & (PRG_BANK_SIZE - 1));
-        byte data = prgWindowIsRam[window] ? prgRamData[index] : prgRomData[index];
-        if (window < PRG_WINDOWS / 2) {
+        byte data = programAt(address);
+        if ((address >> 13 & 0b11) < PRG_WINDOWS / 2) {
             audio.onProgramRead(data & 0xFF);
         }
         return data;
+    }
+
+    private byte programAt(int address) {
+        int window = address >> 13 & 0b11;
+        int index = prgOffsets[window] + (address & (PRG_BANK_SIZE - 1));
+        return prgWindowIsRam[window] ? prgRamData[index] : prgRomData[index];
+    }
+
+    /** The chip watches the reads of the program: some end the picture and others play samples. */
+    @Override
+    public byte peek(int address) {
+        return address >= CPU_PRG_ROM_START ? programAt(address) : super.peek(address);
     }
 
     private int readRegister(int address) {

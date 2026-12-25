@@ -25,7 +25,7 @@ import java.util.function.Predicate;
 public final class App {
 
     enum Mode {
-        LIBRARY, PLAYING, PAUSED
+        LIBRARY, PLAYING, PAUSED, DEBUGGING
     }
 
     private static final String TITLE = "SelfMat NES";
@@ -46,6 +46,7 @@ public final class App {
     private final Inputs inputs = new Inputs(bindings);
     private final Stage stage;
     private final GameMenus gameMenus;
+    private final DebuggerScreen debuggerScreen;
 
     private Mode mode = Mode.LIBRARY;
     private final Deque<Menu> menus = new ArrayDeque<>();
@@ -64,7 +65,8 @@ public final class App {
     App(Window window, Settings settings) {
         this.window = window;
         this.settings = settings;
-        this.stage = new Stage(window.canvas());
+        this.debuggerScreen = new DebuggerScreen(this, window.canvas());
+        this.stage = new Stage(window.canvas(), debuggerScreen);
         this.gameMenus = new GameMenus(this, window, settings, bindings);
         restoreControls();
         applyVolume();
@@ -127,6 +129,9 @@ public final class App {
             stopSession();
             showLibrary();
         }
+        if (mode == Mode.PLAYING && session.isAtBreakpoint()) {
+            openDebugger();
+        }
         window.showCrosshair(mode == Mode.PLAYING && session.hasZapper());
         stage.draw(this, seconds);
     }
@@ -149,8 +154,10 @@ public final class App {
                 if (!key.repeat()) {
                     inputs.key(key.scancode(), key.down());
                 }
-                if (key.down() && !(playing && bindings.usesKey(key.scancode()))) {
-                    Controls.keyCommand(key.scancode(), playing)
+                boolean taken = playing && bindings.usesKey(key.scancode())
+                        || mode == Mode.DEBUGGING && key.down() && debuggerScreen.key(key.scancode());
+                if (key.down() && !taken) {
+                    Controls.keyCommand(key.scancode(), playing || mode == Mode.DEBUGGING)
                             .filter(command -> !key.repeat() || command.repeats()).ifPresent(this::execute);
                 }
             }
@@ -229,12 +236,13 @@ public final class App {
         return settings;
     }
 
-    private void execute(Command command) {
+    void execute(Command command) {
         switch (command) {
             case FULLSCREEN -> window.toggleFullscreen();
             case NEXT_FILTER -> nextFilter();
             case MUTE -> toggleMute();
             case SCREENSHOT -> takeScreenshot();
+            case DEBUGGER -> toggleDebugger();
             case SAVE_STATE -> saveState(slot);
             case LOAD_STATE -> loadState(slot);
             default -> {
@@ -316,6 +324,8 @@ public final class App {
             announce(done);
             if (mode == Mode.PAUSED) {
                 resume();
+            } else if (mode == Mode.DEBUGGING) {
+                debuggerScreen.open();
             }
         } catch (NoSuchFileException e) {
             announce("Slot " + target + " is empty");
@@ -345,8 +355,10 @@ public final class App {
     }
 
     private void executeInGame(Command command) {
-        if (mode == Mode.PLAYING) {
-            if (command == Command.MENU) {
+        if (mode != Mode.PAUSED) {
+            if (command == Command.MENU && mode == Mode.DEBUGGING) {
+                resume();
+            } else if (command == Command.MENU) {
                 pause();
             }
             return;
@@ -380,6 +392,23 @@ public final class App {
         mode = Mode.PLAYING;
         inputs.releaseAll();
         session.setPaused(false);
+    }
+
+    private void toggleDebugger() {
+        if (mode == Mode.DEBUGGING) {
+            resume();
+        } else if (mode != Mode.LIBRARY) {
+            openDebugger();
+        }
+    }
+
+    /** Stops the game where it is and shows what the console is doing. Breakpoints stay when it goes on. */
+    void openDebugger() {
+        mode = Mode.DEBUGGING;
+        menus.clear();
+        inputs.releaseAll();
+        session.setPaused(true);
+        debuggerScreen.open();
     }
 
     void restart() {
@@ -427,6 +456,10 @@ public final class App {
         window.startTyping();
     }
 
+    boolean isAskingText() {
+        return textEntry != null;
+    }
+
     /** @return What the user has written so far. */
     String typed() {
         return typed.toString();
@@ -458,7 +491,9 @@ public final class App {
 
     private void leaveTextEntry() {
         stopTextEntry();
-        closeMenu();
+        if (!menus.isEmpty()) {
+            closeMenu();
+        }
     }
 
     private void stopTextEntry() {

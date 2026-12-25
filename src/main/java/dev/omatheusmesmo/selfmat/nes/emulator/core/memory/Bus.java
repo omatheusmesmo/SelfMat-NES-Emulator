@@ -44,6 +44,7 @@ public class Bus {
     private static final int PPU_MASK_REGISTER = 0x2001;
     private static final byte IO_OPEN_BUS = 0x40;
 
+    private static final int CARTRIDGE_MEMORY_START = 0x6000;
     private static final int CARTRIDGE_END_ADDRESS = 0xFFFF; // End of CPU address space (0xFFFF)
 
     private final byte[] cpuRam = new byte[RAM_SIZE];
@@ -144,6 +145,18 @@ public class Bus {
                 // Delegate to cartridge for read
                 return cartridge.cpuRead(address);
         }
+    }
+
+    /**
+     * Looks at the memory as the CPU sees it, without disturbing any device.
+     * @return The byte, or -1 where even a read changes something, which is everywhere but in RAM and the cartridge.
+     */
+    public int peek(int address) {
+        if (address >= PPU_REGISTERS_START && address < CARTRIDGE_MEMORY_START) {
+            return -1;
+        }
+        byte value = address < PPU_REGISTERS_START ? cpuRam[address & RAM_MIRROR_MASK] : cartridge.getMapper().peek(address);
+        return (cheats == null ? value : cheats.read(address, value)) & 0xFF;
     }
 
     /**

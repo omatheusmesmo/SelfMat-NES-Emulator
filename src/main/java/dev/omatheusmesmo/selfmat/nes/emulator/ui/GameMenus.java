@@ -40,6 +40,7 @@ final class GameMenus {
                 .add("Sound", this::volume, () -> app.openMenu(sound()))
                 .add("Screen", this::filterName, () -> app.openMenu(screen()))
                 .add("Console", () -> app.session().region().name(), app::changeRegion)
+                .add("Debugger", app::openDebugger)
                 .add("Restart game", app::restart)
                 .add("Back to library", app::leaveGame);
     }

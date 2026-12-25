@@ -215,6 +215,19 @@ public class Ppu {
         return frameBuffer;
     }
 
+    /** What the game has asked of the PPU, and where its next access to video memory goes. */
+    public record Registers(int control, int mask, int status, int vramAddress) {
+    }
+
+    public Registers registers() {
+        return new Registers(control, mask, status, vramAddress);
+    }
+
+    /** @return The color of one of the 32 palette entries, as 0xRRGGBB. */
+    public int paletteColor(int entry) {
+        return NesPalette.rgb(bus.readPalette(entry), 0);
+    }
+
     /** @return The current dot inside the scanline, from 0 to 340. */
     public int dot() {
         return dot;

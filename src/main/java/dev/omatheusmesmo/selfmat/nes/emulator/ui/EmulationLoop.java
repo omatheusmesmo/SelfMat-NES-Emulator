@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.Nes;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.debug.Debugger;
 
 import java.util.concurrent.locks.LockSupport;
 import java.util.concurrent.locks.ReentrantLock;
@@ -17,6 +18,7 @@ final class EmulationLoop {
     private static final long MAX_LAG_NANOS = 80_000_000;
 
     private final Nes nes;
+    private final Debugger debugger;
     private final Rewind rewind;
     private final long frameNanos;
     private final Consumer<Nes> onFrame;
@@ -25,6 +27,7 @@ final class EmulationLoop {
 
     private volatile boolean running = true;
     private volatile boolean paused;
+    private volatile boolean atBreakpoint;
     private volatile Speed speed = Speed.NORMAL;
     private final ReentrantLock console = new ReentrantLock(true);
 
@@ -35,6 +38,7 @@ final class EmulationLoop {
      */
     EmulationLoop(Nes nes, Rewind rewind, Consumer<Nes> onFrame, Consumer<RuntimeException> onFailure) {
         this.nes = nes;
+        this.debugger = new Debugger(nes);
         this.frameNanos = (long) (NANOS_PER_SECOND / nes.region().framesPerSecond());
         this.rewind = rewind;
         this.onFrame = onFrame;
@@ -56,6 +60,17 @@ final class EmulationLoop {
 
     void setPaused(boolean paused) {
         this.paused = paused;
+        atBreakpoint = false;
+    }
+
+    /** @return What runs the console. It must only be used inside {@link #withConsole(Function)}. */
+    Debugger debugger() {
+        return debugger;
+    }
+
+    /** @return Whether the loop paused by itself, in the middle of a frame. */
+    boolean isAtBreakpoint() {
+        return atBreakpoint;
     }
 
     /**
@@ -102,9 +117,13 @@ final class EmulationLoop {
         if (backwards && !rewind.stepBack(nes)) {
             return null;
         }
-        nes.runFrame();
-        if (!backwards) {
+        if (backwards) {
+            nes.runFrame();
+        } else if (debugger.runFrame()) {
             rewind.record(nes);
+        } else {
+            paused = true;
+            atBreakpoint = true;
         }
         onFrame.accept(nes);
         return null;
