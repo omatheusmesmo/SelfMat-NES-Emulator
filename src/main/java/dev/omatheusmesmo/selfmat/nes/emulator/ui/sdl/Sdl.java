@@ -69,6 +69,9 @@ final class Sdl {
             ADDRESS, ADDRESS, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT);
     private static final MethodHandle RENDER_PRESENT = function("SDL_RenderPresent", JAVA_BOOLEAN, ADDRESS);
     private static final MethodHandle OPEN_GAMEPAD = function("SDL_OpenGamepad", ADDRESS, JAVA_INT);
+    private static final MethodHandle CLOSE_GAMEPAD = procedure("SDL_CloseGamepad", ADDRESS);
+    private static final MethodHandle IS_GAMEPAD = function("SDL_IsGamepad", JAVA_BOOLEAN, JAVA_INT);
+    private static final MethodHandle SET_GAMEPAD_MAPPING = function("SDL_SetGamepadMapping", JAVA_BOOLEAN, JAVA_INT, ADDRESS);
     private static final MethodHandle OPEN_AUDIO_DEVICE_STREAM =
             function("SDL_OpenAudioDeviceStream", ADDRESS, JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
     private static final MethodHandle RESUME_AUDIO_STREAM_DEVICE =
@@ -183,8 +186,23 @@ final class Sdl {
         call(() -> (boolean) RENDER_PRESENT.invokeExact(renderer));
     }
 
-    static void openGamepad(int id) {
-        call(() -> (MemorySegment) OPEN_GAMEPAD.invokeExact(id));
+    static MemorySegment openGamepad(int id) {
+        return call(() -> (MemorySegment) OPEN_GAMEPAD.invokeExact(id));
+    }
+
+    static void closeGamepad(MemorySegment gamepad) {
+        call(() -> {
+            CLOSE_GAMEPAD.invokeExact(gamepad);
+            return null;
+        });
+    }
+
+    static boolean isGamepad(int id) {
+        return call(() -> (boolean) IS_GAMEPAD.invokeExact(id));
+    }
+
+    static boolean setGamepadMapping(int id, MemorySegment mapping) {
+        return call(() -> (boolean) SET_GAMEPAD_MAPPING.invokeExact(id, mapping));
     }
 
     static MemorySegment openAudioDeviceStream(int device, MemorySegment specification) {

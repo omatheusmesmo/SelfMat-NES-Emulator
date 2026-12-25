@@ -10,6 +10,8 @@
     "downcalls": [
       {"returnType": "void", "parameterTypes": []},
       {"returnType": "void*", "parameterTypes": []},
+      {"returnType": "void", "parameterTypes": ["void*"]},
+      {"returnType": "jboolean", "parameterTypes": ["jint", "void*"]},
       {"returnType": "jboolean", "parameterTypes": ["jint"]},
       {"returnType": "jboolean", "parameterTypes": ["void*"]},
       {"returnType": "jfloat", "parameterTypes": ["void*"]},

@@ -1,7 +1,6 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Apu;
-import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Button;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Event;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Speaker;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Window;
@@ -29,6 +28,8 @@ public final class App {
     private final Settings settings;
     private final Speaker speaker = new Speaker(Apu.SAMPLE_RATE);
     private final RomLibrary library = new RomLibrary();
+    private final Bindings bindings = new Bindings();
+    private final Inputs inputs = new Inputs(bindings);
     private final Stage stage;
 
     private Mode mode = Mode.LIBRARY;
@@ -98,22 +99,26 @@ public final class App {
         boolean playing = mode == Mode.PLAYING;
         switch (event) {
             case Event.Quit ignored -> running = false;
-            case Event.FocusLost ignored -> releaseButtons();
+            case Event.FocusLost ignored -> inputs.releaseAll();
             case Event.Key key -> {
-                if (playing) {
-                    Controls.keyButton(key.scancode()).ifPresent(button -> press(button, key.down()));
+                if (!key.repeat()) {
+                    inputs.key(key.scancode(), key.down());
                 }
-                if (key.down()) {
+                if (key.down() && !(playing && bindings.usesKey(key.scancode()))) {
                     Controls.keyCommand(key.scancode(), playing)
                             .filter(command -> !key.repeat() || command.repeats()).ifPresent(this::execute);
                 }
             }
-            case Event.PadButton pad -> {
-                if (playing) {
-                    Controls.padButton(pad.button()).ifPresent(button -> press(button, pad.down()));
+            case Event.PadConnected pad -> inputs.connect(pad.pad());
+            case Event.PadDisconnected pad -> {
+                if (inputs.disconnect(pad.pad()) && playing) {
+                    setPaused(true);
                 }
+            }
+            case Event.PadButton pad -> {
+                inputs.pad(pad.pad(), pad.code(), pad.down());
                 if (pad.down()) {
-                    Controls.padCommand(pad.button(), playing).ifPresent(this::execute);
+                    Controls.padCommand(pad.code(), playing).ifPresent(this::execute);
                 }
             }
             case Event.Pointer pointer -> point(pointer);
@@ -123,6 +128,9 @@ public final class App {
                 }
             }
             case Event.FileDropped dropped -> open(dropped.path());
+        }
+        if (mode == Mode.PLAYING) {
+            session.hold(inputs.buttons(0), inputs.buttons(1));
         }
     }
 
@@ -252,6 +260,7 @@ public final class App {
             startSession(rom, speaker);
             if (session != null) {
                 mode = Mode.PLAYING;
+                inputs.releaseAll();
                 window.setTitle(rom.title() + " - " + TITLE);
             }
         });
@@ -266,6 +275,7 @@ public final class App {
     private void setPaused(boolean paused) {
         mode = paused ? Mode.PAUSED : Mode.PLAYING;
         menu = PauseMenu.RESUME;
+        inputs.releaseAll();
         session.setPaused(paused);
     }
 
@@ -284,13 +294,4 @@ public final class App {
         }
     }
 
-    private void press(Button button, boolean down) {
-        session.press(button, down);
-    }
-
-    private void releaseButtons() {
-        if (session != null) {
-            session.releaseButtons();
-        }
-    }
 }

@@ -17,8 +17,25 @@ public sealed interface Event {
     record Key(int scancode, boolean down, boolean repeat) implements Event {
     }
 
-    /** @param button The button, as an SDL gamepad button named after its position. */
-    record PadButton(int button, boolean down) implements Event {
+    record PadConnected(int pad) implements Event {
+    }
+
+    record PadDisconnected(int pad) implements Event {
+    }
+
+    /**
+     * A button, or a stick or trigger pushed past its middle.
+     * @param pad The gamepad, as an SDL joystick id.
+     * @param code An SDL gamepad button, named after its position, or the {@link #axisCode} of a direction.
+     */
+    record PadButton(int pad, int code, boolean down) implements Event {
+
+        private static final int FIRST_AXIS_CODE = 0x100;
+
+        /** @param axis An SDL gamepad axis. The positive direction of the sticks is right or down. */
+        public static int axisCode(int axis, boolean positive) {
+            return FIRST_AXIS_CODE + axis * 2 + (positive ? 1 : 0);
+        }
     }
 
     /** A move, or a click when pressed is set, in canvas coordinates. */

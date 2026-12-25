@@ -6,7 +6,8 @@ package dev.omatheusmesmo.selfmat.nes.emulator.core.input;
 public enum Button {
     A, B, SELECT, START, UP, DOWN, LEFT, RIGHT;
 
-    int mask() {
+    /** @return The bit that stands for this button in a combination of buttons. */
+    public int mask() {
         return 1 << ordinal();
     }
 }
