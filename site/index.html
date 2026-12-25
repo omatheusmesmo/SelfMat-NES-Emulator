@@ -9,8 +9,8 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="SelfMat NES">
 <meta property="og:description" content="Your NES games, the way the console drew them. An accurate emulator, written in Java.">
-<meta property="og:url" content="https://omatheusmesmo.github.io/SelfMat-NES-Emulator/">
-<meta property="og:image" content="https://omatheusmesmo.github.io/SelfMat-NES-Emulator/img/card.png">
+<meta property="og:url" content="https://omatheusmesmo.github.io/selfmat-nes/">
+<meta property="og:image" content="https://omatheusmesmo.github.io/selfmat-nes/img/card.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.png">
 <link rel="preload" href="recursive-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -149,7 +149,7 @@ footer .small { color: var(--dim); font-size: .95rem; margin-top: 34px; }
     <div class="pitch">
       <h2>Your NES games, the way the console drew them.</h2>
       <p>SelfMat NES is a free emulator for Linux, Windows and macOS. It behaves like the real machine down to single clock cycles, and it is written in Java.</p>
-      <div class="actions"><a class="button" id="download" href="#get">Get the emulator</a><a href="https://github.com/omatheusmesmo/SelfMat-NES-Emulator">Source on GitHub</a></div>
+      <div class="actions"><a class="button" id="download" href="#get">Get the emulator</a><a href="https://github.com/omatheusmesmo/selfmat-nes">Source on GitHub</a></div>
       <p class="after" id="version"></p>
     </div>
     <div>
@@ -189,7 +189,7 @@ footer .small { color: var(--dim); font-size: .95rem; margin-top: 34px; }
       <tr><th scope="row">Top speed, against the console</th><td>3.9 to 4.8 times</td><td>5.8 to 7.2 times</td></tr>
     </tbody>
   </table></div>
-  <p class="credit">Measured on a Ryzen 5 5600GT with Linux. The <a href="https://github.com/omatheusmesmo/SelfMat-NES-Emulator#benchmark">README</a> says how.</p>
+  <p class="credit">Measured on a Ryzen 5 5600GT with Linux. The <a href="https://github.com/omatheusmesmo/selfmat-nes#benchmark">README</a> says how.</p>
 </section>
 
 <section class="play">
@@ -221,8 +221,8 @@ footer .small { color: var(--dim); font-size: .95rem; margin-top: 34px; }
 <section class="get" id="get">
   <h2>Get the emulator</h2>
   <p id="state">Version 0.1.0 is almost ready. Until then, you can build it with JDK 25, Maven and SDL3:</p>
-  <pre id="build">git clone https://github.com/omatheusmesmo/SelfMat-NES-Emulator.git
-cd SelfMat-NES-Emulator
+  <pre id="build">git clone https://github.com/omatheusmesmo/selfmat-nes.git
+cd selfmat-nes
 mvn package
 java -jar target/selfmat-nes-emulator-*.jar path/to/games</pre>
   <div class="scroll" id="packages" hidden><table>
@@ -241,13 +241,13 @@ java -jar target/selfmat-nes-emulator-*.jar path/to/games</pre>
 <footer>
   <h2>Line 241. The picture is complete.</h2>
   <p>This is the vertical blank: for a moment the console draws nothing, and the game gets to think about its next move.</p>
-  <p>SelfMat NES is made by <a href="https://omatheusmesmo.dev">Matheus Oliveira</a>. It is open source, under the Apache License 2.0. <a href="https://github.com/omatheusmesmo/SelfMat-NES-Emulator">Read it, open an issue or give it a star.</a></p>
+  <p>SelfMat NES is made by <a href="https://omatheusmesmo.dev">Matheus Oliveira</a>. It is open source, under the Apache License 2.0. <a href="https://github.com/omatheusmesmo/selfmat-nes">Read it, open an issue or give it a star.</a></p>
   <p class="small">Not affiliated with Nintendo. NES, Famicom and Famicom Disk System are trademarks of Nintendo. The text is set in <a href="https://www.recursive.design/">Recursive</a>, under the <a href="recursive-OFL.txt">SIL Open Font License</a>.</p>
 </footer>
 
 <script type="module">
 const $ = id => document.getElementById(id);
-const REPOSITORY = "omatheusmesmo/SelfMat-NES-Emulator";
+const REPOSITORY = "omatheusmesmo/selfmat-nes";
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 /* The ruler */

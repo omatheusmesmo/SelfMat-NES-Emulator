@@ -36,7 +36,7 @@ No games are included. Use dumps of cartridges that you own, or the many homebre
 
 ## ▶️ Running
 
-The [releases](https://github.com/omatheusmesmo/SelfMat-NES-Emulator/releases) have these packages:
+The [releases](https://github.com/omatheusmesmo/selfmat-nes/releases) have these packages:
 
 | Package | Needs | |
 |---|---|---|
