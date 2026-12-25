@@ -7,6 +7,7 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.nio.file.Path;
+import java.util.Optional;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
@@ -91,6 +92,12 @@ public final class Window implements AutoCloseable {
         if (!Sdl.isNull(surface)) {
             Sdl.setWindowIcon(handle, surface);
         }
+    }
+
+    /** @return The folder where the user keeps their pictures, if the system has one. */
+    public static Optional<Path> picturesFolder() {
+        String folder = Sdl.getUserFolder(Sdl.FOLDER_PICTURES);
+        return folder.isEmpty() ? Optional.empty() : Optional.of(Path.of(folder));
     }
 
     /** Reports text from now on, next to the keys that write it. */

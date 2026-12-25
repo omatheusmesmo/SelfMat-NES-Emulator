@@ -33,6 +33,7 @@ final class Sdl {
     static final int TEXTUREACCESS_STREAMING = 1;
     static final int BLENDMODE_BLEND = 1;
     static final int GPU_SHADERFORMAT_SPIRV = 2;
+    static final int FOLDER_PICTURES = 5;
 
     private static final String[] LIBRARY_NAMES = {"libSDL3.so.0", "libSDL3.0.dylib", "SDL3.dll"};
     private static final long MAX_STRING_BYTES = 1 << 16;
@@ -84,6 +85,9 @@ final class Sdl {
     private static final MethodHandle PUT_AUDIO_STREAM_DATA =
             function("SDL_PutAudioStreamData", JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_INT);
     private static final MethodHandle GET_AUDIO_STREAM_QUEUED = function("SDL_GetAudioStreamQueued", JAVA_INT, ADDRESS);
+    private static final MethodHandle SET_AUDIO_STREAM_GAIN =
+            function("SDL_SetAudioStreamGain", JAVA_BOOLEAN, ADDRESS, JAVA_FLOAT);
+    private static final MethodHandle GET_USER_FOLDER = function("SDL_GetUserFolder", ADDRESS, JAVA_INT);
     private static final MethodHandle CLEAR_AUDIO_STREAM = function("SDL_ClearAudioStream", JAVA_BOOLEAN, ADDRESS);
 
     private static final MethodHandle SHOW_OPEN_FOLDER_DIALOG = LINKER.downcallHandle(
@@ -207,6 +211,14 @@ final class Sdl {
             return null;
         });
         return copy;
+    }
+
+    static void setAudioStreamGain(MemorySegment stream, float gain) {
+        call(() -> (boolean) SET_AUDIO_STREAM_GAIN.invokeExact(stream, gain));
+    }
+
+    static String getUserFolder(int folder) {
+        return string(call(() -> (MemorySegment) GET_USER_FOLDER.invokeExact(folder)));
     }
 
     static String getScancodeName(int scancode) {

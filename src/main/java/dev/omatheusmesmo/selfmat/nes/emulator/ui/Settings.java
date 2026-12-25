@@ -14,6 +14,9 @@ import java.util.Properties;
 final class Settings {
 
     private static final String FOLDER = "library.folder";
+    private static final String VOLUME = "sound.volume";
+    private static final String MUTED = "sound.muted";
+    private static final int MAX_VOLUME = 100;
     private static final String CRT = "screen.crt";
 
     private final Path file;
@@ -51,6 +54,27 @@ final class Settings {
 
     void setCrt(boolean enabled) {
         set(CRT, Boolean.toString(enabled));
+    }
+
+    /** @return The volume of the sound, from 0 to 100. */
+    int volume() {
+        try {
+            return Math.clamp(Integer.parseInt(values.getProperty(VOLUME, "")), 0, MAX_VOLUME);
+        } catch (NumberFormatException e) {
+            return MAX_VOLUME;
+        }
+    }
+
+    void setVolume(int percent) {
+        set(VOLUME, Integer.toString(Math.clamp(percent, 0, MAX_VOLUME)));
+    }
+
+    boolean muted() {
+        return Boolean.parseBoolean(values.getProperty(MUTED, "false"));
+    }
+
+    void setMuted(boolean muted) {
+        set(MUTED, Boolean.toString(muted));
     }
 
     Optional<String> controls(int player, Bindings.Device device) {

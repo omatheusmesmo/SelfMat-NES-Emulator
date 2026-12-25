@@ -19,6 +19,7 @@
       {"returnType": "void*", "parameterTypes": ["jint"]},
       {"returnType": "jboolean", "parameterTypes": ["void*", "jboolean"]},
       {"returnType": "jboolean", "parameterTypes": ["void*", "jint"]},
+      {"returnType": "jboolean", "parameterTypes": ["void*", "jfloat"]},
       {"returnType": "jboolean", "parameterTypes": ["void*", "void*"]},
       {"returnType": "void*", "parameterTypes": ["void*", "void*"]},
       {"returnType": "jboolean", "parameterTypes": ["void*", "void*", "jint"]},

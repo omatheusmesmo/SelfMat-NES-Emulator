@@ -47,6 +47,17 @@ public final class Speaker {
         }
     }
 
+    /**
+     * Louder steps are larger than quieter ones, because that is how the ear hears them as equal.
+     * @param percent The volume, from 0 to 100.
+     */
+    public synchronized void setVolume(int percent) {
+        if (!Sdl.isNull(stream)) {
+            float share = percent / 100f;
+            Sdl.setAudioStreamGain(stream, share * share);
+        }
+    }
+
     /** Drops what is still waiting to be played. */
     public synchronized void silence() {
         if (!Sdl.isNull(stream)) {

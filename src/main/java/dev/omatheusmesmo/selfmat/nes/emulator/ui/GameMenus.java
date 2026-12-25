@@ -36,6 +36,7 @@ final class GameMenus {
                 .add("Load state", () -> app.openMenu(loadStates()))
                 .add("Cheats", this::cheatsState, () -> app.openMenu(cheats()))
                 .add("Controls", () -> app.openMenu(controls()))
+                .add("Volume", () -> settings.muted() ? "Muted" : settings.volume() + "%", app::toggleMute, app::changeVolume)
                 .add("CRT screen", this::crtState, () -> settings.setCrt(!settings.crt()))
                 .add("Fullscreen", window::toggleFullscreen)
                 .add("Restart game", app::restart)
