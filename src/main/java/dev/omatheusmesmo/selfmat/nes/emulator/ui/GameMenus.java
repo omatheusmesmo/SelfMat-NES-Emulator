@@ -91,6 +91,9 @@ final class GameMenus {
         }
         addChoice(menu, "Shape", () -> settings.aspectRatio().label(),
                 steps -> settings.setAspectRatio(settings.aspectRatio().move(steps)));
+        addChoice(menu, "Margin", () -> settings.margin().label(), steps -> settings.setMargin(move(settings.margin(), steps)));
+        addChoice(menu, "Hide edges", () -> settings.hidesEdges() ? "On" : "Off",
+                steps -> settings.setHidesEdges(!settings.hidesEdges()));
         addChoice(menu, "Whole pixels only", () -> settings.wholePixels() ? "On" : "Off",
                 steps -> settings.setWholePixels(!settings.wholePixels()));
         return menu.add("Fullscreen", window::toggleFullscreen).add("Back", app::closeMenu);

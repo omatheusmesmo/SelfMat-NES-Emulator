@@ -28,6 +28,8 @@ final class Settings {
     private static final int MAX_VOLUME = 100;
     private static final String FILTER = "screen.filter";
     private static final String ASPECT_RATIO = "screen.aspect";
+    private static final String MARGIN = "screen.margin";
+    private static final String HIDE_EDGES = "screen.hideedges";
     private static final String WHOLE_PIXELS = "screen.wholepixels";
 
     private final Path file;
@@ -73,6 +75,23 @@ final class Settings {
 
     void setAspectRatio(AspectRatio ratio) {
         set(ASPECT_RATIO, ratio.name());
+    }
+
+    Margin margin() {
+        return choice(MARGIN, Margin.SMALL);
+    }
+
+    void setMargin(Margin margin) {
+        set(MARGIN, margin.name());
+    }
+
+    /** @return Whether to leave out the rows that televisions hid behind their frame. */
+    boolean hidesEdges() {
+        return Boolean.parseBoolean(values.getProperty(HIDE_EDGES, "false"));
+    }
+
+    void setHidesEdges(boolean enabled) {
+        set(HIDE_EDGES, Boolean.toString(enabled));
     }
 
     /** @return Whether each row of the picture must take the same whole number of rows of the screen. */
