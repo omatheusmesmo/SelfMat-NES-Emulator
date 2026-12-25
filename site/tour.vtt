@@ -1,0 +1,133 @@
+WEBVTT
+
+00:00.867 --> 00:04.576
+This is SelfMat NES, an emulator written in Java.
+
+00:04.576 --> 00:08.286
+The first time you open it, the library is empty.
+
+00:08.533 --> 00:13.123
+So press O, find your games in the file explorer, and choose their folder.
+
+00:13.123 --> 00:13.743
+That's it.
+
+00:13.743 --> 00:14.860
+They are all here.
+
+00:15.300 --> 00:16.611
+This is the library.
+
+00:16.611 --> 00:22.705
+Every game you stop at starts running as its own preview, and its colors light up the window.
+
+00:25.967 --> 00:28.674
+Escape opens the menu of the library.
+
+00:28.674 --> 00:32.625
+Open a single game, add more folders, or take one out.
+
+00:32.625 --> 00:34.893
+Your files stay where they are.
+
+00:35.967 --> 00:37.420
+Press Enter, and play.
+
+00:37.420 --> 00:40.259
+This is Blade Buster, a free homebrew game.
+
+00:40.259 --> 00:43.824
+The glow around the screen comes from the game itself.
+
+00:47.867 --> 00:48.962
+Made a mistake?
+
+00:48.962 --> 00:51.299
+Hold R, and time runs backwards.
+
+00:51.299 --> 00:52.906
+Let go, and try again.
+
+00:53.167 --> 00:58.151
+Cheats work too, with Game Genie codes, or memory codes like this one.
+
+00:58.151 --> 01:00.144
+Now the ships never run out.
+
+01:01.633 --> 01:04.411
+Hold Tab to go faster, up to eight times.
+
+01:04.411 --> 01:08.476
+Or press P to freeze the game, and move one frame at a time.
+
+01:08.800 --> 01:11.165
+Press C to change the look of the picture.
+
+01:11.467 --> 01:12.510
+An old cable.
+
+01:13.000 --> 01:14.288
+An arcade monitor.
+
+01:14.600 --> 01:15.563
+Scanlines.
+
+01:16.133 --> 01:17.426
+A handheld screen.
+
+01:17.733 --> 01:18.768
+Smooth shapes.
+
+01:19.267 --> 01:20.476
+Shapes in relief.
+
+01:20.800 --> 01:21.896
+Sharp pixels.
+
+01:22.333 --> 01:23.792
+And the television again.
+
+01:24.100 --> 01:25.570
+Save whenever you like.
+
+01:25.570 --> 01:30.813
+Each slot keeps a picture of where you were, so you always know which one to load.
+
+01:32.533 --> 01:34.549
+The sound has options as well.
+
+01:34.549 --> 01:36.902
+This is a small television speaker.
+
+01:40.867 --> 01:43.650
+And this is stereo, with the echo of a room.
+
+01:49.733 --> 01:53.903
+Choose the shape of the picture, and how much margin to leave around it.
+
+01:57.000 --> 02:01.772
+Every button can be changed, for two players, on the keyboard or on a gamepad.
+
+02:04.433 --> 02:07.446
+You can also play with a friend over the network.
+
+02:07.446 --> 02:09.353
+One waits, and the other joins.
+
+02:09.967 --> 02:14.216
+And if you want to see how a game really works, open the debugger.
+
+02:14.216 --> 02:17.951
+Stop the console, and follow it one instruction at a time.
+
+02:18.567 --> 02:21.369
+Games from Europe expect a slower console.
+
+02:21.369 --> 02:23.171
+So you can choose that too.
+
+02:29.133 --> 02:30.022
+SelfMat NES.
+
+02:30.022 --> 02:36.020
+It opens in a blink, it does not even need Java, and it is free, and open source.
