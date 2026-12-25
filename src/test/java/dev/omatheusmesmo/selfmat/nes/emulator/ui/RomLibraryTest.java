@@ -7,7 +7,9 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -49,6 +51,31 @@ class RomLibraryTest {
         assertEquals(folder, library.open(wanted));
 
         assertEquals("b", library.selected().orElseThrow().title());
+    }
+
+    @Test
+    @DisplayName("a link back to the folder and an unreadable subfolder do not hide the other ROMs")
+    void survivesBrokenSubfolders() throws IOException {
+        Path wanted = rom("a.nes", MMC3);
+        Files.createSymbolicLink(folder.resolve("loop"), folder);
+        Path locked = Files.createDirectory(folder.resolve("locked"), PosixFilePermissions.asFileAttribute(Set.of()));
+
+        library.open(wanted);
+
+        assertTrue(library.isSelected(wanted));
+        Files.setPosixFilePermissions(locked, PosixFilePermissions.fromString("rwx------"));
+    }
+
+    @Test
+    @DisplayName("opening a file that is not a ROM shows its folder without choosing that file")
+    void doesNotSelectOtherFiles() throws IOException {
+        rom("a.nes", MMC3);
+        Path notes = Files.writeString(folder.resolve("notes.txt"), "hello");
+
+        library.open(notes);
+
+        assertEquals(1, library.entries().size());
+        assertFalse(library.isSelected(notes));
     }
 
     @Test

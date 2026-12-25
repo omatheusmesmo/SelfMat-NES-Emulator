@@ -7,7 +7,6 @@ import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Speaker;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Window;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
@@ -231,7 +230,7 @@ public final class App {
         failure = null;
         settings.setFolder(library.open(location));
         showLibrary();
-        if (Files.isRegularFile(location)) {
+        if (library.isSelected(location)) {
             play();
         }
     }
