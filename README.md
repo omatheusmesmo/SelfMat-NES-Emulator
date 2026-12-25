@@ -96,7 +96,7 @@ Games for the Zapper need the light gun in the second port, which *Controls* swa
 
 Games of the Famicom Disk System come in `.fds` files. They need the BIOS of the system, which belongs to Nintendo and is not part of this project. Put your copy, named `disksys.rom`, in the folder of the games or in `~/.config/selfmat-nes`. There are also free replacements, such as [fds-compat-bios](https://github.com/gamecenter-wasabi/fds-compat-bios).
 
-When a game asks for the other side, press F6 or choose it under *Disk* in the pause menu. What games write on the disk goes to a `.sav` file next to the game, and the `.fds` file never changes. The side cannot be changed while playing online.
+When a game asks for the other side, press F6 or choose it under *Disk* in the pause menu. What games write on the disk goes to a file such as `Game.fds.sav` next to the game, and the `.fds` file never changes. Unlike the saves of cartridges, these files cannot be exchanged with other emulators. The side cannot be changed while playing online.
 
 ### Playing online
 

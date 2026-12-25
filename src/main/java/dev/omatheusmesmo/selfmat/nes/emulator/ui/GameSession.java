@@ -19,6 +19,8 @@ import dev.omatheusmesmo.selfmat.nes.emulator.ui.sound.SoundEffects;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sound.SoundProfile;
 
 import java.io.IOException;
+import java.nio.file.Path;
+import java.nio.file.Files;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
@@ -74,9 +76,9 @@ final class GameSession {
         this.save = insertBattery(rom, cartridge, savesProgress);
         this.romChecksum = checksum(cartridge);
         this.drive = cartridge.getMapper() instanceof RamAdapter adapter ? adapter.drive() : null;
-        this.states = new StateSlots(rom.path(), romChecksum);
+        this.states = new StateSlots(rom.filesPath(), romChecksum);
         this.nes = new Nes(cartridge, region);
-        this.cheats = new CheatList(rom.path());
+        this.cheats = new CheatList(rom.filesPath());
         nes.setCheats(speaker == null ? List.of() : cheats.inUse());
         this.speaker = speaker;
         this.loop = new EmulationLoop(nes, new Rewind(speaker == null ? 0 : REWIND_BYTES), this::finishFrame, error -> failure = String.valueOf(error.getMessage()));
@@ -392,10 +394,14 @@ final class GameSession {
         if (!rom.battery() || memory.length == 0) {
             return null;
         }
-        if (writable) {
-            return new BatterySave(rom.path(), memory);
+        Path file = BatterySave.fileFor(rom.filesPath());
+        if (rom.isDisk() && Files.exists(file) && Files.size(file) != memory.length) {
+            throw new IOException(file.getFileName() + " belongs to another game or emulator");
         }
-        BatterySave.load(rom.path(), memory);
+        if (writable) {
+            return new BatterySave(rom.filesPath(), memory);
+        }
+        BatterySave.load(rom.filesPath(), memory);
         return null;
     }
 

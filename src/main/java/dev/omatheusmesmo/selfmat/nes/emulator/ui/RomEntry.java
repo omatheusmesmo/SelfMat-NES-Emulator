@@ -76,6 +76,14 @@ record RomEntry(Path path, String title, int mapper, int prgKilobytes, int chrKi
         return diskSides > 0;
     }
 
+    /**
+     * @return The path that the files of the game, such as its saves, take their names from. A disk game gets names of
+     * its own, because the same game often exists as a cartridge too, and may be in the same folder.
+     */
+    Path filesPath() {
+        return isDisk() ? SafeFile.nextTo(path, ".fds.disk") : path;
+    }
+
     String board() {
         return isDisk() ? "Disk System" : BOARDS.getOrDefault(mapper, "Mapper " + mapper);
     }
