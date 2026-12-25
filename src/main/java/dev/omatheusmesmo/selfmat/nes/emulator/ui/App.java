@@ -1,12 +1,15 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Apu;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Button;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Event;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Speaker;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Window;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.Deque;
 
 /**
  * The application: turns input into changes of what is shown and which game runs. The selected ROM of the
@@ -31,9 +34,11 @@ public final class App {
     private final Bindings bindings = new Bindings();
     private final Inputs inputs = new Inputs(bindings);
     private final Stage stage;
+    private final GameMenus gameMenus;
 
     private Mode mode = Mode.LIBRARY;
-    private PauseMenu menu = PauseMenu.RESUME;
+    private final Deque<Menu> menus = new ArrayDeque<>();
+    private Capture capture;
     private GameSession session;
     private String failure;
     private double untilPreview;
@@ -43,6 +48,8 @@ public final class App {
         this.window = window;
         this.settings = settings;
         this.stage = new Stage(window.canvas());
+        this.gameMenus = new GameMenus(this, window, settings, bindings);
+        restoreControls();
         window.setIcon(Wordmark.icon(), Wordmark.iconSize());
     }
 
@@ -63,6 +70,15 @@ public final class App {
             open(location);
         } else {
             settings.folder().ifPresent(this::open);
+        }
+    }
+
+    private void restoreControls() {
+        for (int player = 0; player < Bindings.PLAYERS; player++) {
+            for (Bindings.Device device : Bindings.Device.values()) {
+                int index = player;
+                settings.controls(player, device).ifPresent(text -> bindings.restore(index, device, text));
+            }
         }
     }
 
@@ -96,6 +112,10 @@ public final class App {
     }
 
     void handle(Event event) {
+        if (capture != null && (event instanceof Event.Key || event instanceof Event.PadButton || event instanceof Event.Pointer)) {
+            answerCapture(event);
+            return;
+        }
         boolean playing = mode == Mode.PLAYING;
         switch (event) {
             case Event.Quit ignored -> running = false;
@@ -112,7 +132,7 @@ public final class App {
             case Event.PadConnected pad -> inputs.connect(pad.pad());
             case Event.PadDisconnected pad -> {
                 if (inputs.disconnect(pad.pad()) && playing) {
-                    setPaused(true);
+                    pause();
                 }
             }
             case Event.PadButton pad -> {
@@ -142,8 +162,9 @@ public final class App {
         return library;
     }
 
-    PauseMenu menu() {
-        return menu;
+    /** @return The menu on screen, or null while there is none. */
+    Menu menu() {
+        return menus.peek();
     }
 
     GameSession session() {
@@ -189,28 +210,77 @@ public final class App {
     }
 
     private void executeInGame(Command command) {
+        if (mode == Mode.PLAYING) {
+            if (command == Command.MENU) {
+                pause();
+            }
+            return;
+        }
         switch (command) {
-            case MENU -> setPaused(mode == Mode.PLAYING);
-            case UP -> menu = menu.move(-1);
-            case DOWN -> menu = menu.move(1);
-            case CONFIRM -> choose(menu);
+            case MENU -> closeMenu();
+            case UP -> menu().move(-1);
+            case DOWN -> menu().move(1);
+            case LEFT -> menu().adjust(-1);
+            case RIGHT -> menu().adjust(1);
+            case CONFIRM -> menu().choose();
             default -> { }
         }
     }
 
-    private void choose(PauseMenu option) {
-        switch (option) {
-            case RESUME -> setPaused(false);
-            case RESTART -> {
-                session.reset();
-                setPaused(false);
+    void openMenu(Menu menu) {
+        menus.push(menu);
+    }
+
+    /** Goes back to the previous menu, or to the game from the first one. */
+    void closeMenu() {
+        menus.pop();
+        if (menus.isEmpty()) {
+            mode = Mode.PLAYING;
+            inputs.releaseAll();
+            session.setPaused(false);
+        }
+    }
+
+    void restart() {
+        session.reset();
+        closeMenu();
+    }
+
+    void leaveGame() {
+        stopSession();
+        showLibrary();
+    }
+
+    /** Waits for the key or gamepad button that will play a console button. */
+    void capture(int player, Bindings.Device device, Button button) {
+        capture = new Capture(player, device, button);
+    }
+
+    boolean isCapturing(int player, Bindings.Device device, Button button) {
+        return new Capture(player, device, button).equals(capture);
+    }
+
+    /**
+     * Takes the event as the answer to {@link #capture}. Reserved keys cancel, and other devices are ignored.
+     */
+    private void answerCapture(Event event) {
+        switch (event) {
+            case Event.Key key when key.down() && Controls.isReservedKey(key.scancode()) -> capture = null;
+            case Event.Key key when key.down() && !key.repeat() -> bind(Bindings.Device.KEYBOARD, key.scancode());
+            case Event.PadButton pad when pad.down() && PadCode.opensMenu(pad.code()) -> capture = null;
+            case Event.PadButton pad when pad.down() -> bind(Bindings.Device.GAMEPAD, pad.code());
+            case Event.Pointer pointer when pointer.pressed() -> capture = null;
+            default -> { }
+        }
+    }
+
+    private void bind(Bindings.Device device, int code) {
+        if (capture.device() == device) {
+            bindings.bind(capture.player(), device, capture.button(), code);
+            for (int player = 0; player < Bindings.PLAYERS; player++) {
+                settings.setControls(player, device, bindings.format(player, device));
             }
-            case CRT -> settings.setCrt(!settings.crt());
-            case FULLSCREEN -> window.toggleFullscreen();
-            case LIBRARY -> {
-                stopSession();
-                showLibrary();
-            }
+            capture = null;
         }
     }
 
@@ -224,10 +294,10 @@ public final class App {
                 }
             });
         } else if (mode == Mode.PAUSED) {
-            stage.menuItemAt(pointer.x(), pointer.y()).ifPresent(option -> {
-                menu = option;
+            stage.menuItemAt(pointer.x(), pointer.y(), menu().options().size()).ifPresent(option -> {
+                menu().select(option);
                 if (pointer.pressed()) {
-                    choose(option);
+                    menu().choose();
                 }
             });
         }
@@ -268,15 +338,17 @@ public final class App {
 
     private void showLibrary() {
         mode = Mode.LIBRARY;
+        capture = null;
         untilPreview = 0;
         window.setTitle(TITLE);
     }
 
-    private void setPaused(boolean paused) {
-        mode = paused ? Mode.PAUSED : Mode.PLAYING;
-        menu = PauseMenu.RESUME;
+    private void pause() {
+        mode = Mode.PAUSED;
+        menus.clear();
+        openMenu(gameMenus.main());
         inputs.releaseAll();
-        session.setPaused(paused);
+        session.setPaused(true);
     }
 
     private void startSession(RomEntry rom, Speaker output) {
@@ -294,4 +366,6 @@ public final class App {
         }
     }
 
+    private record Capture(int player, Bindings.Device device, Button button) {
+    }
 }

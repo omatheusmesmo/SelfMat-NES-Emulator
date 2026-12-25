@@ -88,6 +88,12 @@ public final class Window implements AutoCloseable {
         }
     }
 
+    /** @return The name of a key in the current keyboard layout, or its number when it has none. */
+    public static String keyName(int scancode) {
+        String name = Sdl.getScancodeName(scancode);
+        return name.isEmpty() ? "Key " + scancode : name;
+    }
+
     public void toggleFullscreen() {
         fullscreen = !fullscreen;
         Sdl.setWindowFullscreen(handle, fullscreen);

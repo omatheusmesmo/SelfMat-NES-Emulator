@@ -53,6 +53,7 @@ final class Sdl {
             function("SDL_CreateSurfaceFrom", ADDRESS, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS, JAVA_INT);
     private static final MethodHandle SET_WINDOW_ICON = function("SDL_SetWindowIcon", JAVA_BOOLEAN, ADDRESS, ADDRESS);
     private static final MethodHandle POLL_EVENT = function("SDL_PollEvent", JAVA_BOOLEAN, ADDRESS);
+    private static final MethodHandle GET_SCANCODE_NAME = function("SDL_GetScancodeName", ADDRESS, JAVA_INT);
     private static final MethodHandle CREATE_RENDERER = function("SDL_CreateRenderer", ADDRESS, ADDRESS, ADDRESS);
     private static final MethodHandle SET_RENDER_VSYNC = function("SDL_SetRenderVSync", JAVA_BOOLEAN, ADDRESS, JAVA_INT);
     private static final MethodHandle GET_RENDER_OUTPUT_SIZE =
@@ -184,6 +185,10 @@ final class Sdl {
 
     static void renderPresent(MemorySegment renderer) {
         call(() -> (boolean) RENDER_PRESENT.invokeExact(renderer));
+    }
+
+    static String getScancodeName(int scancode) {
+        return string(call(() -> (MemorySegment) GET_SCANCODE_NAME.invokeExact(scancode)));
     }
 
     static MemorySegment openGamepad(int id) {

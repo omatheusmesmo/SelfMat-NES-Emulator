@@ -53,6 +53,18 @@ final class Settings {
         set(CRT, Boolean.toString(enabled));
     }
 
+    Optional<String> controls(int player, Bindings.Device device) {
+        return Optional.ofNullable(values.getProperty(controlsKey(player, device)));
+    }
+
+    void setControls(int player, Bindings.Device device, String controls) {
+        set(controlsKey(player, device), controls);
+    }
+
+    private static String controlsKey(int player, Bindings.Device device) {
+        return "controls.player" + (player + 1) + "." + device.label();
+    }
+
     private void set(String key, String value) {
         values.setProperty(key, value);
         try {
