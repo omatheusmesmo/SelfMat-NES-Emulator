@@ -1,60 +1,55 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.rom;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.Mapper;
-import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.factory.MapperFactory;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.MapperFamily;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.ServiceLoader;
 
-public class MapperManager {
+/**
+ * Finds the board of each iNES mapper number among all the {@link MapperFamily families}.
+ */
+public final class MapperManager {
 
-    private static final Map<Integer, MapperFactory> factories = new HashMap<>();
+    private static final Map<Integer, MapperFamily.Board> BOARDS = findBoards();
 
-    static {
-        System.out.println("MapperManager: Initializing and loading factories via ServiceLoader...");
+    private MapperManager() {
+    }
 
-        ServiceLoader<MapperFactory> loader = ServiceLoader.load(MapperFactory.class);
-
-        for (MapperFactory factory : loader) {
-            int mapperNumber = factory.getSupportedMapperNumber();
-            if (factories.containsKey(mapperNumber)) {
-                System.err.printf("Warning: Duplicate factory registration for mapper #%d. Using %s, ignoring previous.\n",
-                        mapperNumber, factory.getClass().getName());
-            }
-            System.out.printf("MapperManager: Registering factory for mapper #%d (%s)\n",
-                    mapperNumber, factory.getClass().getSimpleName());
-            factories.put(mapperNumber, factory);
+    private static Map<Integer, MapperFamily.Board> findBoards() {
+        Map<Integer, MapperFamily.Board> found = new HashMap<>();
+        for (MapperFamily family : ServiceLoader.load(MapperFamily.class)) {
+            family.boards().forEach((number, board) -> {
+                if (found.put(number, board) != null) {
+                    throw new IllegalStateException("Two boards use the mapper number " + number);
+                }
+            });
         }
-        System.out.println("MapperManager: Factory loading complete. Registered mappers: " + factories.keySet());
+        return Map.copyOf(found);
     }
 
     /**
      * @return Whether cartridges with this iNES mapper number can be loaded.
      */
     public static boolean isSupported(int mapperNumber) {
-        return factories.containsKey(mapperNumber);
+        return BOARDS.containsKey(mapperNumber);
     }
 
     /**
-     * Creates and returns the appropriate Mapper instance using a registered factory.
+     * Creates the board of a cartridge, still without its ROM.
      *
      * @param mapperNumber        The iNES mapper number from the ROM header.
      * @param prgRomSizeBytes     Total size of PRG ROM in bytes.
-     * @param chrDataSizeBytes    Total size of CHR ROM/RAM in bytes (0 for RAM).
+     * @param chrDataSizeBytes    Total size of CHR ROM in bytes (0 for RAM).
      * @param isVerticalMirroring Initial mirroring type from the header.
-     * @return An initialized Mapper instance corresponding to the mapperNumber.
-     * @throws UnsupportedOperationException if no factory is registered for the mapper number.
+     * @throws UnsupportedOperationException If no family has this mapper number.
      */
     public static Mapper createMapper(int mapperNumber, int prgRomSizeBytes, int chrDataSizeBytes, boolean isVerticalMirroring) {
-        MapperFactory factory = factories.get(mapperNumber);
-
-        if (factory != null) {
-            System.out.println("MapperManager: Found factory for mapper #" + mapperNumber + ". Creating instance...");
-            return factory.create(prgRomSizeBytes, chrDataSizeBytes, isVerticalMirroring);
-        } else {
-            System.err.println("MapperManager Error: No factory registered for mapper number: " + mapperNumber);
-            throw new UnsupportedOperationException("Mapper " + mapperNumber + " is not supported (no factory registered).");
+        MapperFamily.Board board = BOARDS.get(mapperNumber);
+        if (board == null) {
+            throw new UnsupportedOperationException("Mapper " + mapperNumber + " is not supported");
         }
+        return board.create(mapperNumber, prgRomSizeBytes, chrDataSizeBytes, isVerticalMirroring);
     }
 }
