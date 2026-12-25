@@ -36,6 +36,28 @@ No games are included. Use dumps of cartridges that you own, or the many homebre
 
 ## ▶️ Running
 
+On Linux and macOS:
+
+```bash
+curl -fsSL https://omatheusmesmo.github.io/selfmat-nes/install.sh | sh
+```
+
+On Windows, in PowerShell:
+
+```powershell
+irm https://omatheusmesmo.github.io/selfmat-nes/install.ps1 | iex
+```
+
+This installs the emulator for your user, without administrator rights: it goes to the applications menu (on Windows, to the desktop too), can open `.nes` and `.fds` files with a double click, and on Linux and macOS also answers to the command `selfmat-nes`. Run it again to update.
+
+To take it out, use the list of installed apps on Windows, and this on Linux and macOS. Games, saves and settings stay where they are. With `--settings` at the end, the settings go too.
+
+```bash
+curl -fsSL https://omatheusmesmo.github.io/selfmat-nes/install.sh | sh -s -- --uninstall
+```
+
+### Without installing
+
 The [releases](https://github.com/omatheusmesmo/selfmat-nes/releases) have these packages:
 
 | Package | Needs | |
@@ -47,11 +69,11 @@ The [releases](https://github.com/omatheusmesmo/selfmat-nes/releases) have these
 
 [SDL3](https://www.libsdl.org/) draws the window, plays the sound and reads the gamepads. It is included in the packages, which use the one of your system when there is one. For the `.jar`, install it with your package manager, for example `pacman -S sdl3`, `apt install libsdl3-0` or `brew install sdl3`.
 
-*Experimental* means that the package is built and started automatically, but nobody has played with it yet. They are not signed, so Windows and macOS warn about them the first time.
+*Experimental* means that the package is built and started automatically, but nobody has played with it yet. They are not signed, so Windows and macOS warn about them the first time when they are downloaded with a browser.
 
 ```bash
 ./selfmat-nes path/to/games
-java -jar selfmat-nes-emulator-0.1.0.jar path/to/games
+java -jar selfmat-nes-emulator-*.jar path/to/games
 ```
 
 On macOS, the second one needs `-XstartOnFirstThread` after `java`.
