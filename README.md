@@ -19,6 +19,7 @@ A **Nintendo Entertainment System emulator** written in Java, with an interface 
 - **Library** that plays the selected game as its own preview, from folders, `.nes` files and zip archives.
 - **Two players** with keyboard or controllers that connect at any time, remapping and turbo.
 - **Save states** with pictures, a last session to continue from, and battery saves shared with other emulators.
+- **Light gun** games, aimed with the mouse.
 - **Rewind** and fast forward.
 - **Cheats** in Game Genie and raw formats.
 - **Seven video filters**: televisions, arcade monitor, scanlines, handheld LCD, smooth upscaling and sharp pixels.
@@ -62,6 +63,8 @@ Games with a battery keep their progress in a `.sav` file next to the ROM. It ho
 The first gamepad to connect belongs to player 1 and the next one to player 2, and both can come and go while a game runs. If one is unplugged the game pauses. Controllers that SDL does not recognize get a generic layout.
 
 Every button can be changed for each player, and turbo given to the keyboard, under *Controls* in the pause menu.
+
+Games for the Zapper need the light gun in the second port, which *Controls* swaps with the second controller and remembers for each game. The mouse aims and any of its buttons shoots.
 
 | Keyboard | Anywhere |
 |---|---|

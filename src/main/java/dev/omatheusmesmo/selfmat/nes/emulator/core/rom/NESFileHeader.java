@@ -15,6 +15,8 @@ public class NESFileHeader {
     private static final int TV_SYSTEM = 9;
     private static final int TIMING = 12;
     private static final int UNUSED_START = 12;
+    private static final int DEFAULT_INPUT = 15;
+    private static final int ZAPPER_INPUT = 0x08;
     private static final int MAX_SIZE_EXPONENT = 32;
     private static final long MAX_ROM_BYTES = 64L << 20;
 
@@ -85,6 +87,11 @@ public class NESFileHeader {
             });
         }
         return !hasTextInTheEnd() && unsigned(TV_SYSTEM) == 1 ? Optional.of(Region.PAL) : Optional.empty();
+    }
+
+    /** @return Whether the header asks for a light gun in the second port, which only the new kind can do. */
+    public boolean usesZapper() {
+        return isInes2() && (unsigned(DEFAULT_INPUT) & 0x3F) == ZAPPER_INPUT;
     }
 
     public boolean isVerticalMirroring() {

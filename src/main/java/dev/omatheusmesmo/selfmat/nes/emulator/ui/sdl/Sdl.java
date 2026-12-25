@@ -74,6 +74,9 @@ final class Sdl {
     private static final MethodHandle RENDER_GEOMETRY = function("SDL_RenderGeometryRaw", JAVA_BOOLEAN,
             ADDRESS, ADDRESS, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT);
     private static final MethodHandle RENDER_PRESENT = function("SDL_RenderPresent", JAVA_BOOLEAN, ADDRESS);
+    private static final MethodHandle GET_DEFAULT_CURSOR = function("SDL_GetDefaultCursor", ADDRESS);
+    private static final MethodHandle CREATE_SYSTEM_CURSOR = function("SDL_CreateSystemCursor", ADDRESS, JAVA_INT);
+    private static final MethodHandle SET_CURSOR = function("SDL_SetCursor", JAVA_BOOLEAN, ADDRESS);
     private static final MethodHandle OPEN_GAMEPAD = function("SDL_OpenGamepad", ADDRESS, JAVA_INT);
     private static final MethodHandle CLOSE_GAMEPAD = procedure("SDL_CloseGamepad", ADDRESS);
     private static final MethodHandle IS_GAMEPAD = function("SDL_IsGamepad", JAVA_BOOLEAN, JAVA_INT);
@@ -251,6 +254,18 @@ final class Sdl {
 
     static void resumeAudioStreamDevice(MemorySegment stream) {
         call(() -> (boolean) RESUME_AUDIO_STREAM_DEVICE.invokeExact(stream));
+    }
+
+    static MemorySegment getDefaultCursor() {
+        return call(() -> (MemorySegment) GET_DEFAULT_CURSOR.invokeExact());
+    }
+
+    static MemorySegment createSystemCursor(int shape) {
+        return call(() -> (MemorySegment) CREATE_SYSTEM_CURSOR.invokeExact(shape));
+    }
+
+    static void setCursor(MemorySegment cursor) {
+        call(() -> (boolean) SET_CURSOR.invokeExact(cursor));
     }
 
     static void putAudioStreamData(MemorySegment stream, MemorySegment data, int length) {
