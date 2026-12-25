@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Apu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.cpu.CPU;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Controller;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.memory.Bus;
@@ -46,7 +47,8 @@ public final class Nes {
         ppu.clock();
         updateNmi();
         if (masterClock % PPU_DOTS_PER_CPU_CYCLE == 0) {
-            cpu.setIrqLine(cartridge.getMapper().irqPending());
+            bus.apu().clock();
+            cpu.setIrqLine(cartridge.getMapper().irqPending() || bus.apu().irqPending());
             cpu.clock();
             updateNmi();
             cpuCycles++;
@@ -77,11 +79,12 @@ public final class Nes {
     }
 
     /**
-     * Resets the CPU and the PPU timing and clears both clock counters.
+     * Resets the CPU, the PPU and the APU and clears both clock counters.
      */
     public void reset() {
         cpu.reset();
         ppu.reset();
+        bus.apu().reset();
         masterClock = 0;
         cpuCycles = 0;
         nmiAsserted = false;
@@ -105,6 +108,11 @@ public final class Nes {
     /** @return The PPU. */
     public Ppu ppu() {
         return ppu;
+    }
+
+    /** @return The APU. */
+    public Apu apu() {
+        return bus.apu();
     }
 
     /** @return The controller in the first port. */

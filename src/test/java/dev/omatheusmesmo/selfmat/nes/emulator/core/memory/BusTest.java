@@ -135,18 +135,13 @@ class BusTest {
     // --- APU/IO Registers Tests ---
 
     @Test
-    @DisplayName("Should write and read byte from APU/IO registers correctly")
-    void shouldWriteAndReadByteFromApuIoRegistersCorrectly() {
-        final int apuIoRegisterAddress = 0x4000;
-        final byte expectedValue = (byte) 0x78;
-        bus.write(apuIoRegisterAddress, expectedValue);
-        assertEquals(expectedValue, bus.read(apuIoRegisterAddress));
+    @DisplayName("Should route the APU registers and leave the write-only ones as open bus")
+    void shouldRouteApuRegisters() {
+        bus.write(0x4015, (byte) 0x01);
+        bus.write(0x4003, (byte) 0x08);
 
-        // Test writing to another normal APU register
-        final int anotherApuRegisterAddress = 0x4005;
-        final byte anotherApuValue = (byte) 0x9A;
-        bus.write(anotherApuRegisterAddress, anotherApuValue);
-        assertEquals(anotherApuValue, bus.read(anotherApuRegisterAddress));
+        assertEquals(0x01, bus.read(0x4015));
+        assertEquals(0x40, bus.read(0x4003));
     }
 
     @Test

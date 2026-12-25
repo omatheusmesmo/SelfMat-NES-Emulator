@@ -1,0 +1,199 @@
+package dev.omatheusmesmo.selfmat.nes.emulator.core.apu;
+
+import java.util.function.IntUnaryOperator;
+
+/**
+ * The NES Audio Processing Unit (NTSC 2A03): two pulse channels, triangle, noise and DMC, plus the frame
+ * counter that clocks their envelopes and durations. One {@link #clock()} is one CPU cycle.
+ */
+public final class Apu {
+
+    /** Rate of the samples returned by {@link #drainSamples}, in Hz. */
+    public static final int SAMPLE_RATE = 44_100;
+
+    private static final int CHANNEL_REGISTERS_END = 0x13;
+    private static final int STATUS_REGISTER = 0x15;
+    private static final int FRAME_COUNTER_REGISTER = 0x17;
+
+    private static final int FIRST_QUARTER = 7457;
+    private static final int SECOND_QUARTER = 14913;
+    private static final int THIRD_QUARTER = 22371;
+    private static final int FOUR_STEP_END = 29829;
+    private static final int FIVE_STEP_END = 37281;
+    private static final int RESTART_DELAY_ON_EVEN_CYCLE = 3;
+    private static final int RESTART_DELAY_ON_ODD_CYCLE = 4;
+
+    private final PulseChannel pulse1 = new PulseChannel(1);
+    private final PulseChannel pulse2 = new PulseChannel(0);
+    private final TriangleChannel triangle = new TriangleChannel();
+    private final NoiseChannel noise = new NoiseChannel();
+    private final DmcChannel dmc;
+    private final SampleBuffer samples = new SampleBuffer();
+
+    private boolean oddCycle;
+    private int frameCycle;
+    private boolean fiveStepMode;
+    private boolean frameIrqInhibited;
+    private boolean frameIrqPending;
+
+    /**
+     * @param memoryReader Fetches a byte of CPU memory for the DMC, halting the CPU while it does.
+     */
+    public Apu(IntUnaryOperator memoryReader) {
+        this.dmc = new DmcChannel(memoryReader);
+    }
+
+    /**
+     * Advances the APU by one CPU cycle.
+     */
+    public void clock() {
+        clockFrameCounter();
+        triangle.clockTimer();
+        noise.clockTimer();
+        dmc.clockTimer();
+        if (oddCycle) {
+            pulse1.clockTimer();
+            pulse2.clockTimer();
+        }
+        oddCycle = !oddCycle;
+        samples.add(mix(pulse1.output(), pulse2.output(), triangle.output(), noise.output(), dmc.output()));
+    }
+
+    /**
+     * Silences every channel and restarts the frame counter, as the console's reset button does.
+     */
+    public void reset() {
+        writeRegister(STATUS_REGISTER, (byte) 0);
+        frameIrqPending = false;
+        frameCycle = 0;
+        oddCycle = false;
+    }
+
+    /**
+     * Writes an APU register as seen by the CPU.
+     * @param register The offset from $4000. Offsets that belong to other devices are ignored.
+     */
+    public void writeRegister(int register, byte data) {
+        int value = data & 0xFF;
+        if (register <= CHANNEL_REGISTERS_END) {
+            writeChannel(register >> 2, register & 0b11, value);
+        } else if (register == STATUS_REGISTER) {
+            pulse1.length().setEnabled((value & 0x01) != 0);
+            pulse2.length().setEnabled((value & 0x02) != 0);
+            triangle.length().setEnabled((value & 0x04) != 0);
+            noise.length().setEnabled((value & 0x08) != 0);
+            dmc.setEnabled((value & 0x10) != 0);
+        } else if (register == FRAME_COUNTER_REGISTER) {
+            writeFrameCounter(value);
+        }
+    }
+
+    /**
+     * Reads $4015: which channels are still playing and which IRQs are pending. Acknowledges the frame IRQ.
+     */
+    public byte readStatus() {
+        int status = (pulse1.length().isActive() ? 0x01 : 0)
+                | (pulse2.length().isActive() ? 0x02 : 0)
+                | (triangle.length().isActive() ? 0x04 : 0)
+                | (noise.length().isActive() ? 0x08 : 0)
+                | (dmc.isActive() ? 0x10 : 0)
+                | (frameIrqPending ? 0x40 : 0)
+                | (dmc.irqPending() ? 0x80 : 0);
+        frameIrqPending = false;
+        return (byte) status;
+    }
+
+    /**
+     * @return True while the frame counter or the DMC holds the CPU IRQ line.
+     */
+    public boolean irqPending() {
+        return frameIrqPending || dmc.irqPending();
+    }
+
+    /**
+     * @return True on odd CPU cycles, when an OAM DMA needs one more cycle to align.
+     */
+    public boolean onOddCycle() {
+        return oddCycle;
+    }
+
+    /**
+     * Moves the audio produced since the last call into the given array, as signed 16-bit mono.
+     * @return The number of samples copied.
+     */
+    public int drainSamples(short[] target) {
+        return samples.drain(target);
+    }
+
+    private void writeChannel(int channel, int register, int value) {
+        switch (channel) {
+            case 0 -> pulse1.write(register, value);
+            case 1 -> pulse2.write(register, value);
+            case 2 -> triangle.write(register, value);
+            case 3 -> noise.write(register, value);
+            default -> dmc.write(register, value);
+        }
+    }
+
+    /**
+     * Restarts the sequence a few cycles later. Five-step mode also clocks every unit right away.
+     */
+    private void writeFrameCounter(int value) {
+        fiveStepMode = (value & 0x80) != 0;
+        frameIrqInhibited = (value & 0x40) != 0;
+        if (frameIrqInhibited) {
+            frameIrqPending = false;
+        }
+        frameCycle = -(oddCycle ? RESTART_DELAY_ON_ODD_CYCLE : RESTART_DELAY_ON_EVEN_CYCLE);
+        if (fiveStepMode) {
+            clockQuarterFrame();
+            clockHalfFrame();
+        }
+    }
+
+    /**
+     * Four-step mode ends with an IRQ. Five-step mode is longer, never raises it and skips one quarter.
+     */
+    private void clockFrameCounter() {
+        frameCycle++;
+        int end = fiveStepMode ? FIVE_STEP_END : FOUR_STEP_END;
+        if (frameCycle == FIRST_QUARTER || frameCycle == THIRD_QUARTER) {
+            clockQuarterFrame();
+        } else if (frameCycle == SECOND_QUARTER || frameCycle == end) {
+            clockQuarterFrame();
+            clockHalfFrame();
+        }
+        if (frameCycle >= FOUR_STEP_END - 1 && !fiveStepMode && !frameIrqInhibited) {
+            frameIrqPending = true;
+        }
+        if (frameCycle > end) {
+            frameCycle = 0;
+        }
+    }
+
+    private void clockQuarterFrame() {
+        pulse1.clockQuarterFrame();
+        pulse2.clockQuarterFrame();
+        triangle.clockQuarterFrame();
+        noise.clockQuarterFrame();
+    }
+
+    private void clockHalfFrame() {
+        pulse1.clockHalfFrame();
+        pulse2.clockHalfFrame();
+        triangle.clockHalfFrame();
+        noise.clockHalfFrame();
+    }
+
+    /**
+     * Combines the channels with the formula of the console's nonlinear mixer.
+     * @return The output level, from 0 to about 1.
+     */
+    static double mix(int pulse1, int pulse2, int triangle, int noise, int dmc) {
+        double pulses = pulse1 + pulse2;
+        double others = triangle / 8227.0 + noise / 12241.0 + dmc / 22638.0;
+        double pulseLevel = pulses == 0 ? 0 : 95.88 / (8128 / pulses + 100);
+        double otherLevel = others == 0 ? 0 : 159.79 / (1 / others + 100);
+        return pulseLevel + otherLevel;
+    }
+}
