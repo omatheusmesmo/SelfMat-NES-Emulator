@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.ppu;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.Cartridge;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.Mapper;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.NRomMapper;
@@ -7,6 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -48,8 +50,12 @@ class PpuRenderingTest {
     }
 
     private static Ppu withMirroring(boolean vertical) {
+        return newPpu(vertical, Region.NTSC);
+    }
+
+    private static Ppu newPpu(boolean vertical, Region region) {
         Mapper mapper = new NRomMapper(0, 16 * 1024, 0, vertical);
-        Ppu ppu = new Ppu(new PpuBus(new Cartridge(null, null, null, null, mapper)));
+        Ppu ppu = new Ppu(new PpuBus(new Cartridge(null, null, null, null, mapper)), region);
         for (int row = 0; row < 8; row++) {
             poke(ppu, SOLID * 16 + row, 0xFF);
             poke(ppu, LEFT_COLUMN * 16 + row, 0x80);
@@ -90,6 +96,7 @@ class PpuRenderingTest {
         for (int value : new int[]{y, tile, attributes, x}) {
             write(ppu, OAM_DATA, value);
         }
+        write(ppu, OAM_ADDRESS, 0);
     }
 
     private void runTo(int scanline, int dot) {
@@ -105,7 +112,7 @@ class PpuRenderingTest {
         write(ppu, SCROLL, scrollX);
         write(ppu, SCROLL, scrollY);
         runTo(0, 0);
-        runTo(240, 0);
+        runTo(240, 1);
     }
 
     private int pixel(int x, int y) {
@@ -371,6 +378,141 @@ class PpuRenderingTest {
         poke(ppu, 0x2000 + 6 * 32 + 12, SOLID);
         renderFrame(0, SHOW_ALL, 0, 0);
         assertEquals(SPRITE_ZERO_HIT, status() & SPRITE_ZERO_HIT);
+    }
+
+    @Test
+    @DisplayName("while rendering, the CPU sees the byte of the sprite memory that the PPU is using")
+    void spriteMemoryWhileRendering() {
+        sprite(0, 0x12, 0x34, 0, 0x56);
+        write(ppu, OAM_ADDRESS, 0);
+        write(ppu, MASK, SHOW_ALL);
+        runTo(0, 0);
+
+        runTo(49, 10);
+        assertEquals(0xFF, ppu.readRegister(OAM_DATA) & 0xFF);
+        runTo(49, 65);
+        assertEquals(0x12, ppu.readRegister(OAM_DATA) & 0xFF);
+
+        runTo(18, 258);
+        assertEquals(0x34, ppu.readRegister(OAM_DATA) & 0xFF);
+        runTo(18, 262);
+        assertEquals(0x56, ppu.readRegister(OAM_DATA) & 0xFF);
+    }
+
+    @Test
+    @DisplayName("a write to the sprite memory while rendering is lost")
+    void spriteMemoryWriteWhileRendering() {
+        sprite(0, 0x12, 0x34, 0, 0x56);
+        write(ppu, MASK, SHOW_ALL);
+        runTo(0, 0);
+        runTo(100, 300);
+        write(ppu, OAM_DATA, 0x77);
+        write(ppu, MASK, 0);
+        runTo(241, 0);
+
+        int[] memory = new int[4];
+        for (int i = 0; i < memory.length; i++) {
+            write(ppu, OAM_ADDRESS, i);
+            memory[i] = ppu.readRegister(OAM_DATA) & 0xFF;
+        }
+        assertArrayEquals(new int[]{0x12, 0x34, 0, 0x56}, memory);
+    }
+
+    @Test
+    @DisplayName("the first sprite that the search looks at counts as sprite 0")
+    void anySpriteCanBeSpriteZero() {
+        poke(ppu, 0x2000 + 6 * 32 + 12, SOLID);
+        sprite(2, 48, SOLID, 0, 100);
+        renderFrame(0, SHOW_ALL, 0, 0);
+        assertEquals(0, status() & SPRITE_ZERO_HIT);
+
+        runTo(0, 0);
+        runTo(48, 330);
+        write(ppu, OAM_ADDRESS, 2 * 4);
+        runTo(240, 1);
+
+        assertEquals(SPRITE_ZERO_HIT, status() & SPRITE_ZERO_HIT);
+    }
+
+    @Test
+    @DisplayName("with eight sprites found, the search for a ninth one also looks at the wrong bytes")
+    void overflowBug() {
+        for (int i = 0; i < 8; i++) {
+            sprite(i, 49, SOLID, 0, i * 16 + 8);
+        }
+        sprite(9, 0xFF, 49, 0, 0);
+
+        renderFrame(0, SHOW_ALL, 0, 0);
+
+        assertEquals(OVERFLOW, status() & OVERFLOW);
+    }
+
+    @Test
+    @DisplayName("turning rendering off in the middle of a line damages a row of the sprite memory in the next frame")
+    void spriteMemoryCorruption() {
+        for (int i = 0; i < 64; i++) {
+            sprite(i, 0xF0, i, 0, i);
+        }
+        write(ppu, MASK, SHOW_ALL);
+        runTo(0, 0);
+        runTo(50, 7);
+        write(ppu, MASK, 0);
+        runTo(241, 0);
+        write(ppu, OAM_ADDRESS, 32 * 4);
+        write(ppu, MASK, SHOW_ALL);
+        runTo(0, 0);
+        runTo(240, 1);
+
+        assertEquals(7, tileOfSprite(7));
+        assertEquals(32, tileOfSprite(8));
+        assertEquals(33, tileOfSprite(9));
+        assertEquals(10, tileOfSprite(10));
+    }
+
+    @Test
+    @DisplayName("sprites found before rendering was turned off can appear on the first line of the next picture")
+    void spritesOnTheFirstLine() {
+        sprite(0, 0, SOLID, 0, 100);
+        renderFrame(0, SHOW_ALL, 0, 0);
+        assertEquals(BACKDROP, pixel(100, 0));
+
+        runTo(0, 0);
+        runTo(0, 252);
+        write(ppu, MASK, 0);
+        runTo(241, 0);
+        write(ppu, MASK, SHOW_ALL);
+        runTo(0, 0);
+        runTo(240, 1);
+
+        assertEquals(SPRITE, pixel(100, 0));
+        assertEquals(SPRITE, pixel(107, 0));
+        assertEquals(BACKDROP, pixel(108, 0));
+    }
+
+    @Test
+    @DisplayName("only the PPUs made for NTSC games copy a row over the first one when the sprite address is not 0")
+    void spriteAddressBug() {
+        assertEquals(20, firstTileWithSpriteAddress(Region.NTSC));
+        assertEquals(20, firstTileWithSpriteAddress(Region.DENDY));
+        assertEquals(0, firstTileWithSpriteAddress(Region.PAL));
+    }
+
+    private int firstTileWithSpriteAddress(Region region) {
+        ppu = newPpu(false, region);
+        for (int i = 0; i < 64; i++) {
+            sprite(i, 0xF0, i, 0, i);
+        }
+        runTo(241, 0);
+        write(ppu, OAM_ADDRESS, 20 * 4);
+        write(ppu, MASK, SHOW_ALL);
+        runTo(0, 0);
+        runTo(240, 1);
+        return tileOfSprite(0);
+    }
+
+    private int tileOfSprite(int number) {
+        write(ppu, OAM_ADDRESS, number * 4 + 1);
+        return ppu.readRegister(OAM_DATA) & 0xFF;
     }
 
     @Test
