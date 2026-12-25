@@ -1,0 +1,67 @@
+package dev.omatheusmesmo.selfmat.nes.emulator.ui;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Optional;
+import java.util.Properties;
+
+/**
+ * What the interface remembers between runs. A file that cannot be read or written is not worth stopping for.
+ */
+final class Settings {
+
+    private static final String FOLDER = "library.folder";
+    private static final String CRT = "screen.crt";
+
+    private final Path file;
+    private final Properties values = new Properties();
+
+    Settings(Path file) {
+        this.file = file;
+        if (Files.exists(file)) {
+            try (Reader reader = Files.newBufferedReader(file)) {
+                values.load(reader);
+            } catch (IOException | IllegalArgumentException e) {
+                System.err.println("Could not read " + file + ": " + e.getMessage());
+            }
+        }
+    }
+
+    static Path defaultFile() {
+        String configured = System.getenv("XDG_CONFIG_HOME");
+        Path base = configured == null || configured.isBlank()
+                ? Path.of(System.getProperty("user.home"), ".config") : Path.of(configured);
+        return base.resolve("selfmat-nes").resolve("settings.properties");
+    }
+
+    Optional<Path> folder() {
+        return Optional.ofNullable(values.getProperty(FOLDER)).map(Path::of).filter(Files::isDirectory);
+    }
+
+    void setFolder(Path folder) {
+        set(FOLDER, folder.toString());
+    }
+
+    boolean crt() {
+        return Boolean.parseBoolean(values.getProperty(CRT, "true"));
+    }
+
+    void setCrt(boolean enabled) {
+        set(CRT, Boolean.toString(enabled));
+    }
+
+    private void set(String key, String value) {
+        values.setProperty(key, value);
+        try {
+            Files.createDirectories(file.getParent());
+            try (Writer writer = Files.newBufferedWriter(file)) {
+                values.store(writer, null);
+            }
+        } catch (IOException e) {
+            System.err.println("Could not write " + file + ": " + e.getMessage());
+        }
+    }
+}

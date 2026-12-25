@@ -16,7 +16,7 @@ final class EmulationLoop {
     private static final long MAX_LAG_NANOS = 5 * FRAME_NANOS;
 
     private final Nes nes;
-    private final Consumer<int[]> onFrame;
+    private final Consumer<Nes> onFrame;
     private final Consumer<RuntimeException> onFailure;
     private final Thread thread = new Thread(this::run, "nes-emulation");
 
@@ -25,10 +25,10 @@ final class EmulationLoop {
     private volatile boolean resetRequested;
 
     /**
-     * @param onFrame Receives the live frame buffer after each frame, on the emulation thread.
+     * @param onFrame Receives the console after each frame, on the emulation thread, to take its picture and sound.
      * @param onFailure Receives the error that stopped the emulation, on the emulation thread.
      */
-    EmulationLoop(Nes nes, Consumer<int[]> onFrame, Consumer<RuntimeException> onFailure) {
+    EmulationLoop(Nes nes, Consumer<Nes> onFrame, Consumer<RuntimeException> onFailure) {
         this.nes = nes;
         this.onFrame = onFrame;
         this.onFailure = onFailure;
@@ -60,7 +60,7 @@ final class EmulationLoop {
     }
 
     private void run() {
-        try (AudioOutput audio = new AudioOutput()) {
+        try {
             long deadline = System.nanoTime();
             while (running) {
                 if (resetRequested) {
@@ -69,8 +69,7 @@ final class EmulationLoop {
                 }
                 if (!paused) {
                     nes.runFrame();
-                    onFrame.accept(nes.ppu().frameBuffer());
-                    audio.play(nes.apu());
+                    onFrame.accept(nes);
                 }
                 deadline = waitForNextFrame(deadline);
             }

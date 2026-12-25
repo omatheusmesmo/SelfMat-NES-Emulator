@@ -1,0 +1,391 @@
+package dev.omatheusmesmo.selfmat.nes.emulator.ui;
+
+import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
+import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Canvas;
+import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Font;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
+
+/**
+ * Draws the application and animates the way between its screens. There is one picture on stage: in the library it
+ * sits in a frame as the preview, and when the game starts it grows to fill the window.
+ */
+final class Stage {
+
+    private static final float MARGIN = 64;
+    private static final float COLUMN_GAP = 56;
+    private static final float LIST_SHARE = 0.40f;
+    private static final float LIST_TOP = 176;
+    private static final float ROW_HEIGHT = 58;
+    private static final float FOOTER_HEIGHT = 76;
+    private static final float DETAILS_HEIGHT = 132;
+    private static final float FRAME = 14;
+    private static final float GAME_MARGIN = 28;
+    private static final float MENU_WIDTH = 380;
+    private static final float MENU_ROW_HEIGHT = 58;
+    private static final float WORDMARK_PIXEL = 5;
+    /** NES pixels are slightly wider than tall on a television: 8 by 7. */
+    private static final float PICTURE_RATIO = (float) Ppu.SCREEN_WIDTH / Ppu.SCREEN_HEIGHT * 8 / 7;
+
+    private static final float GRID_STEP = 20;
+    private static final float GRID_DOT = 2;
+    private static final float BEAM_SECONDS = 7;
+    private static final float BEAM_TRAIL = 150;
+
+    private static final double MOVE_SPEED = 16;
+    private static final double SCREEN_SPEED = 9;
+    private static final double LIGHT_SPEED = 3.5;
+
+    private final Canvas canvas;
+    private final int[] picture = new int[Ppu.SCREEN_WIDTH * Ppu.SCREEN_HEIGHT];
+    private final float[] light = new float[3];
+
+    private GameSession shownSession;
+    private double time;
+    private float selectionRow;
+    private float scroll;
+    private float menuRow;
+    private float gameShare;
+    private float pauseShare;
+    private float pictureShare;
+
+    private float listWidth;
+    private float listBottom;
+    private float menuTop;
+
+    Stage(Canvas canvas) {
+        this.canvas = canvas;
+    }
+
+    void draw(App app, double seconds) {
+        time += seconds;
+        canvas.begin(Theme.GROUND);
+        layout();
+        updatePicture(app, seconds);
+        animate(app, seconds);
+
+        float libraryAlpha = Math.max(0, 1 - gameShare * 1.6f);
+        drawBackground(1 - gameShare);
+        Box screen = screenBox();
+        drawLight(screen);
+        if (libraryAlpha > 0) {
+            float slide = -48 * gameShare;
+            drawHeader(app, slide, libraryAlpha);
+            drawList(app, slide, libraryAlpha);
+            drawDetails(app, libraryAlpha);
+            drawFooter(libraryAlpha);
+        }
+        drawScreen(app, screen);
+        if (pauseShare > 0.01f) {
+            drawPauseMenu(app);
+        }
+        canvas.end();
+    }
+
+    /** @return The library row at the given point of the last frame, out of the given number of rows. */
+    OptionalInt rowAt(float x, float y, int count) {
+        if (x < MARGIN || x > MARGIN + listWidth || y < LIST_TOP || y > listBottom) {
+            return OptionalInt.empty();
+        }
+        int row = (int) ((y - LIST_TOP) / ROW_HEIGHT + scroll);
+        return row < count ? OptionalInt.of(row) : OptionalInt.empty();
+    }
+
+    Optional<PauseMenu> menuItemAt(float x, float y) {
+        int row = (int) Math.floor((y - menuTop) / MENU_ROW_HEIGHT);
+        boolean inside = x >= MARGIN && x <= MARGIN + MENU_WIDTH && row >= 0 && row < PauseMenu.values().length;
+        return inside ? Optional.of(PauseMenu.values()[row]) : Optional.empty();
+    }
+
+    private void layout() {
+        listWidth = (canvas.width() - 2 * MARGIN) * LIST_SHARE;
+        listBottom = canvas.height() - FOOTER_HEIGHT - 12;
+        menuTop = canvas.height() / 2 - PauseMenu.values().length * MENU_ROW_HEIGHT / 2 + 30;
+    }
+
+    private void updatePicture(App app, double seconds) {
+        GameSession session = app.session();
+        if (session != shownSession) {
+            shownSession = session;
+            pictureShare = 0;
+        }
+        boolean updated = session != null && session.takePicture(picture);
+        if (updated) {
+            canvas.updatePicture(picture);
+        }
+        if (updated || pictureShare > 0) {
+            pictureShare = approach(pictureShare, 1, SCREEN_SPEED, seconds);
+        }
+        int color = session == null ? Theme.GROUND : GameSession.dominantColor(picture);
+        for (int i = 0; i < light.length; i++) {
+            light[i] = approach(light[i], (color >> (16 - 8 * i)) & 0xFF, LIGHT_SPEED, seconds);
+        }
+    }
+
+    private void animate(App app, double seconds) {
+        int selected = app.library().selectedIndex();
+        selectionRow = approach(selectionRow, selected, MOVE_SPEED, seconds);
+        scroll = approach(scroll, scrollTarget(selected, app.library().entries().size()), MOVE_SPEED, seconds);
+        menuRow = approach(menuRow, app.menu().ordinal(), MOVE_SPEED, seconds);
+        gameShare = approach(gameShare, app.mode() == App.Mode.LIBRARY ? 0 : 1, SCREEN_SPEED, seconds);
+        pauseShare = approach(pauseShare, app.mode() == App.Mode.PAUSED ? 1 : 0, SCREEN_SPEED, seconds);
+    }
+
+    /** Keeps the selection in the middle of the list, except near its ends. */
+    private float scrollTarget(int selected, int count) {
+        int visible = visibleRows();
+        return Math.clamp(selected - visible / 2, 0, Math.max(0, count - visible));
+    }
+
+    private int visibleRows() {
+        return Math.max(1, (int) ((listBottom - LIST_TOP) / ROW_HEIGHT));
+    }
+
+    /**
+     * A grid of dots swept by the beam that draws the picture of a television, one line at a time.
+     */
+    private void drawBackground(float alpha) {
+        float beam = (float) (time % BEAM_SECONDS / BEAM_SECONDS) * (canvas.height() + BEAM_TRAIL);
+        for (float y = GRID_STEP / 2; y < canvas.height(); y += GRID_STEP) {
+            float behind = beam - y;
+            float lit = behind >= 0 && behind < BEAM_TRAIL ? 1 - behind / BEAM_TRAIL : 0;
+            int color = lit > 0 ? bandColor(y / canvas.height()) : Theme.LINE;
+            float dotAlpha = alpha * (0.38f + 0.5f * lit * lit);
+            for (float x = GRID_STEP / 2; x < canvas.width(); x += GRID_STEP) {
+                canvas.rectangle(x, y, GRID_DOT, GRID_DOT, color, dotAlpha);
+            }
+        }
+    }
+
+    private static int bandColor(float height) {
+        if (height < 0.34f) {
+            return Theme.CREAM;
+        }
+        return height < 0.62f ? Theme.CORAL : Theme.VIOLET;
+    }
+
+    private void drawHeader(App app, float slide, float alpha) {
+        Wordmark.draw(canvas, MARGIN + slide, 56, WORDMARK_PIXEL, alpha);
+        int count = app.library().entries().size();
+        String summary = count == 1 ? "1 game" : count + " games";
+        canvas.text(Font.BODY, count == 0 ? "An NES, one dot at a time" : summary, MARGIN + slide, 122, Theme.DIM, alpha);
+    }
+
+    private void drawList(App app, float slide, float alpha) {
+        List<RomEntry> entries = app.library().entries();
+        float x = MARGIN + slide;
+        if (entries.isEmpty()) {
+            drawEmptyLibrary(x, alpha);
+            return;
+        }
+        float barY = LIST_TOP + (selectionRow - scroll) * ROW_HEIGHT;
+        canvas.glow(x + listWidth / 2, barY + ROW_HEIGHT / 2, listWidth * 0.62f, ROW_HEIGHT * 1.5f, Theme.CORAL, 0.20f * alpha);
+        canvas.rounded(x, barY + 2, listWidth, ROW_HEIGHT - 4, 14, Theme.CORAL, alpha);
+
+        int first = Math.max(0, (int) Math.floor(scroll) - 1);
+        int last = Math.min(entries.size() - 1, first + visibleRows() + 2);
+        for (int i = first; i <= last; i++) {
+            float y = LIST_TOP + (i - scroll) * ROW_HEIGHT;
+            float rowAlpha = alpha * edgeFade(y);
+            if (rowAlpha > 0) {
+                drawRow(entries.get(i), x, y, 1 - Math.min(1, Math.abs(i - selectionRow)), rowAlpha);
+            }
+        }
+    }
+
+    private void drawRow(RomEntry rom, float x, float y, float chosen, float alpha) {
+        String board = rom.board();
+        float boardWidth = canvas.textWidth(Font.LABEL, board);
+        float titleWidth = listWidth - boardWidth - 60;
+        int title = mix(rom.isSupported() ? Theme.TEXT : Theme.DIM, Theme.GROUND, chosen);
+        int details = mix(Theme.DIM, Theme.GROUND, chosen);
+        canvas.text(Font.STRONG, canvas.fit(Font.STRONG, rom.title(), titleWidth), x + 22,
+                y + (ROW_HEIGHT - canvas.lineHeight(Font.STRONG)) / 2, title, alpha);
+        canvas.text(Font.LABEL, board, x + listWidth - boardWidth - 22,
+                y + (ROW_HEIGHT - canvas.lineHeight(Font.LABEL)) / 2, details, alpha);
+    }
+
+    /** Rows dissolve as they leave the list instead of being cut. */
+    private float edgeFade(float y) {
+        float below = (LIST_TOP + visibleRows() * ROW_HEIGHT - y - ROW_HEIGHT / 2) / (ROW_HEIGHT / 2);
+        float above = (y - LIST_TOP + ROW_HEIGHT / 2) / (ROW_HEIGHT / 2);
+        return Math.clamp(Math.min(below, above), 0, 1);
+    }
+
+    private void drawEmptyLibrary(float x, float alpha) {
+        canvas.text(Font.TITLE, "No games here yet", x, LIST_TOP + 40, Theme.TEXT, alpha);
+        canvas.text(Font.BODY, "Drop a .nes file or a folder on this", x, LIST_TOP + 98, Theme.SOFT, alpha);
+        canvas.text(Font.BODY, "window, or press O to choose a folder.", x, LIST_TOP + 124, Theme.SOFT, alpha);
+    }
+
+    private void drawDetails(App app, float alpha) {
+        Box preview = previewBox();
+        float x = preview.x - FRAME;
+        float y = preview.y + preview.h + FRAME + 26;
+        app.library().selected().ifPresent(rom -> {
+            float width = preview.w + 2 * FRAME;
+            canvas.text(Font.TITLE, canvas.fit(Font.TITLE, rom.title(), width), x, y, Theme.TEXT, alpha);
+            float chip = x;
+            chip = drawChip("Mapper " + rom.mapper(), chip, y + 56, Theme.CREAM, alpha);
+            chip = drawChip("PRG " + rom.prgKilobytes() + " KB", chip, y + 56, Theme.SOFT, alpha);
+            chip = drawChip(rom.chrKilobytes() == 0 ? "CHR RAM" : "CHR " + rom.chrKilobytes() + " KB", chip, y + 56, Theme.SOFT, alpha);
+            if (rom.battery()) {
+                drawChip("Battery", chip, y + 56, Theme.SOFT, alpha);
+            }
+        });
+    }
+
+    private float drawChip(String label, float x, float y, int color, float alpha) {
+        float width = canvas.textWidth(Font.LABEL, label) + 28;
+        canvas.bordered(x, y, width, 32, 16, 1.5f, Theme.LINE, Theme.PANEL, alpha);
+        canvas.text(Font.LABEL, label, x + 14, y + (32 - canvas.lineHeight(Font.LABEL)) / 2, color, alpha);
+        return x + width + 10;
+    }
+
+    private void drawFooter(float alpha) {
+        float y = canvas.height() - FOOTER_HEIGHT + 14;
+        float x = MARGIN;
+        x = drawHint("Up / Down", "choose", x, y, alpha);
+        x = drawHint("Enter", "play", x, y, alpha);
+        x = drawHint("O", "open folder", x, y, alpha);
+        x = drawHint("C", "CRT", x, y, alpha);
+        drawHint("F11", "fullscreen", x, y, alpha);
+        String signature = "by omatheusmesmo";
+        canvas.text(Font.LABEL, signature, canvas.width() - MARGIN - canvas.textWidth(Font.LABEL, signature),
+                y + 7, Theme.DIM, alpha);
+    }
+
+    private float drawHint(String key, String action, float x, float y, float alpha) {
+        float keyWidth = canvas.textWidth(Font.LABEL, key) + 20;
+        canvas.bordered(x, y, keyWidth, 30, 7, 1.5f, Theme.LINE, Theme.PANEL, alpha);
+        float textY = y + (30 - canvas.lineHeight(Font.LABEL)) / 2;
+        canvas.text(Font.LABEL, key, x + 10, textY, Theme.TEXT, alpha);
+        return canvas.text(Font.LABEL, action, x + keyWidth + 9, textY, Theme.DIM, alpha) + 24;
+    }
+
+    /** The place of the picture, on its way between the preview frame and the whole window. */
+    private Box screenBox() {
+        Box from = previewBox();
+        Box to = gameBox();
+        return new Box(mix(from.x, to.x, gameShare), mix(from.y, to.y, gameShare),
+                mix(from.w, to.w, gameShare), mix(from.h, to.h, gameShare));
+    }
+
+    /** The light that the picture casts on the wall behind the screen. */
+    private void drawLight(Box box) {
+        float strongest = Math.max(light[0], Math.max(light[1], light[2]));
+        float alpha = 0.55f * Math.min(1, strongest / 60);
+        canvas.glow(box.x + box.w / 2, box.y + box.h / 2, box.w * 1.1f, box.h * 1.1f, lightColor(), alpha);
+    }
+
+    private void drawScreen(App app, Box box) {
+        float share = gameShare;
+        canvas.bordered(box.x - FRAME, box.y - FRAME, box.w + 2 * FRAME, box.h + 2 * FRAME, 26, 1.5f,
+                Theme.LINE, Theme.PANEL, 1 - share);
+        canvas.rounded(box.x, box.y, box.w, box.h, 14, 0x08060C, 1);
+        if (app.session() != null) {
+            float dimming = 1 - 0.5f * pauseShare;
+            canvas.picture(box.x, box.y, box.w, box.h, 14, app.crt() ? 1 : 0, pictureShare * dimming);
+        }
+        if (app.library().entries().isEmpty()) {
+            float pixel = box.h / 24;
+            Wordmark.drawSymbol(canvas, box.x + box.w / 2 - 3.5f * pixel, box.y + box.h / 2 - 3.5f * pixel, pixel, 1 - share);
+        } else if (app.mode() == App.Mode.LIBRARY) {
+            drawScreenMessage(app, box, 1 - share);
+        }
+    }
+
+    private void drawScreenMessage(App app, Box box, float alpha) {
+        Optional<RomEntry> selected = app.library().selected();
+        String title = null;
+        String detail = "";
+        if (selected.isPresent() && !selected.get().isSupported()) {
+            title = "Not supported yet";
+            detail = "Mapper " + selected.get().mapper() + " is missing from this emulator";
+        } else if (app.failure() != null) {
+            title = "This game stopped";
+            detail = app.failure();
+        }
+        if (title != null) {
+            String fitted = canvas.fit(Font.BODY, detail, box.w - 60);
+            float middle = box.y + box.h / 2;
+            canvas.text(Font.TITLE, title, box.x + (box.w - canvas.textWidth(Font.TITLE, title)) / 2, middle - 44, Theme.TEXT, alpha);
+            canvas.text(Font.BODY, fitted, box.x + (box.w - canvas.textWidth(Font.BODY, fitted)) / 2, middle + 8, Theme.DIM, alpha);
+        }
+    }
+
+    private void drawPauseMenu(App app) {
+        float alpha = pauseShare;
+        float slide = -36 * (1 - pauseShare);
+        float x = MARGIN + slide;
+        canvas.rectangle(0, 0, canvas.width(), canvas.height(), Theme.GROUND, 0.45f * alpha);
+        canvas.glow(0, canvas.height() / 2, canvas.width() * 0.75f, canvas.height() * 0.95f, Theme.GROUND, alpha);
+        canvas.text(Font.LABEL, "PAUSED", x + 22, menuTop - 104, Theme.MINT, alpha);
+        String title = app.session() == null ? "" : app.session().rom().title();
+        canvas.text(Font.TITLE, canvas.fit(Font.TITLE, title, canvas.width() - 2 * MARGIN), x + 22, menuTop - 80, Theme.TEXT, alpha);
+
+        float barY = menuTop + menuRow * MENU_ROW_HEIGHT;
+        canvas.glow(x + MENU_WIDTH / 2, barY + MENU_ROW_HEIGHT / 2, MENU_WIDTH * 0.65f, MENU_ROW_HEIGHT * 1.5f, Theme.CORAL, 0.22f * alpha);
+        canvas.rounded(x, barY + 2, MENU_WIDTH, MENU_ROW_HEIGHT - 4, 14, Theme.CORAL, alpha);
+        for (PauseMenu option : PauseMenu.values()) {
+            float y = menuTop + option.ordinal() * MENU_ROW_HEIGHT;
+            float chosen = 1 - Math.min(1, Math.abs(option.ordinal() - menuRow));
+            canvas.text(Font.STRONG, option.label(), x + 22, y + (MENU_ROW_HEIGHT - canvas.lineHeight(Font.STRONG)) / 2,
+                    mix(Theme.TEXT, Theme.GROUND, chosen), alpha);
+            if (option == PauseMenu.CRT) {
+                String state = canvas.supportsCrt() ? app.crt() ? "On" : "Off" : "Unavailable";
+                canvas.text(Font.LABEL, state, x + MENU_WIDTH - 22 - canvas.textWidth(Font.LABEL, state),
+                        y + (MENU_ROW_HEIGHT - canvas.lineHeight(Font.LABEL)) / 2, mix(Theme.DIM, Theme.GROUND, chosen), alpha);
+            }
+        }
+    }
+
+    private Box previewBox() {
+        float left = MARGIN + listWidth + COLUMN_GAP + FRAME;
+        float available = canvas.width() - MARGIN - FRAME - left;
+        float top = 56 + FRAME;
+        float maxHeight = canvas.height() - FOOTER_HEIGHT - DETAILS_HEIGHT - top - FRAME;
+        float width = Math.min(available, maxHeight * PICTURE_RATIO);
+        return new Box(left + (available - width) / 2, top, width, width / PICTURE_RATIO);
+    }
+
+    private Box gameBox() {
+        float height = Math.min(canvas.height() - 2 * GAME_MARGIN, (canvas.width() - 2 * GAME_MARGIN) / PICTURE_RATIO);
+        float width = height * PICTURE_RATIO;
+        return new Box((canvas.width() - width) / 2, (canvas.height() - height) / 2, width, height);
+    }
+
+    /** The average color of the picture, brightened so that dark games still cast some light. */
+    private int lightColor() {
+        float strongest = Math.max(light[0], Math.max(light[1], light[2]));
+        float gain = strongest < 1 ? 1 : Math.min(2.4f, 200 / strongest);
+        int color = 0;
+        for (float component : light) {
+            color = color << 8 | Math.min(255, Math.round(component * gain));
+        }
+        return color;
+    }
+
+    /** Moves a value towards its target by the same proportion in the same time, whatever the frame rate is. */
+    private static float approach(float value, float target, double speed, double seconds) {
+        float next = target + (value - target) * (float) Math.exp(-speed * seconds);
+        return Math.abs(next - target) < 0.001f ? target : next;
+    }
+
+    private static float mix(float from, float to, float share) {
+        return from + (to - from) * share;
+    }
+
+    private static int mix(int from, int to, float share) {
+        int color = 0;
+        for (int shift = 16; shift >= 0; shift -= 8) {
+            color |= Math.round(mix((float) ((from >> shift) & 0xFF), (to >> shift) & 0xFF, share)) << shift;
+        }
+        return color;
+    }
+
+    private record Box(float x, float y, float w, float h) {
+    }
+}
