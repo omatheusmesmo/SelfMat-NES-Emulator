@@ -2,6 +2,7 @@ package dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.MirroringMode;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.PpuPhase;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
 
 /**
  * Abstract base class for all NES memory mappers.
@@ -28,7 +29,6 @@ public abstract class Mapper {
     protected static final int PPU_CHR_START = 0x0000;
     /** End address of the PPU-mapped CHR ROM/RAM range (also serves as mask). */
     protected static final int PPU_CHR_END = 0x1FFF;
-
 
     // --- Fields ---
     /** The iNES mapper number. */
@@ -133,7 +133,6 @@ public abstract class Mapper {
      * @param data The byte to write.
      */
     public abstract void ppuWrite(int address, byte data);
-
 
     // --- Optional Methods for Advanced Mappers ---
 
@@ -270,5 +269,18 @@ public abstract class Mapper {
 
     public int getMapperNumber() {
         return mapperNumber;
+    }
+
+    /**
+     * Saves or loads the memory and the registers of the cartridge. Boards with registers add theirs.
+     */
+    public void sync(StateStream state) {
+        mirroringMode = state.sync(mirroringMode, MirroringMode.values());
+        if (prgRamData != null) {
+            state.sync(prgRamData);
+        }
+        if (isChrRam) {
+            state.sync(chrData);
+        }
     }
 }

@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.apu;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
+
 /**
  * One of the two square wave channels, with selectable duty cycle, volume envelope and pitch sweep.
  */
@@ -126,5 +128,20 @@ final class PulseChannel {
      */
     private boolean isMutedBySweep() {
         return hasSweep && (period < MIN_PERIOD || sweepTarget() > MAX_PERIOD);
+    }
+
+    void sync(StateStream state) {
+        length.sync(state);
+        envelope.sync(state);
+        duty = state.sync(duty);
+        sequencePosition = state.sync(sequencePosition);
+        period = state.sync(period);
+        timer = state.sync(timer);
+        sweepEnabled = state.sync(sweepEnabled);
+        sweepNegate = state.sync(sweepNegate);
+        sweepReload = state.sync(sweepReload);
+        sweepPeriod = state.sync(sweepPeriod);
+        sweepShift = state.sync(sweepShift);
+        sweepDivider = state.sync(sweepDivider);
     }
 }

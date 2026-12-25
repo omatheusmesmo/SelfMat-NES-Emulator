@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.apu;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
+
 import java.util.function.IntUnaryOperator;
 
 /**
@@ -192,5 +194,20 @@ public final class Apu {
         pulse2.clockHalfFrame();
         triangle.clockHalfFrame();
         noise.clockHalfFrame();
+    }
+
+    public void sync(StateStream state) {
+        pulse1.sync(state);
+        pulse2.sync(state);
+        triangle.sync(state);
+        noise.sync(state);
+        dmc.sync(state);
+        mixer.sync(state);
+        samples.sync(state);
+        oddCycle = state.sync(oddCycle);
+        frameCycle = state.sync(frameCycle);
+        fiveStepMode = state.sync(fiveStepMode);
+        frameIrqInhibited = state.sync(frameIrqInhibited);
+        frameIrqPending = state.sync(frameIrqPending);
     }
 }

@@ -2,6 +2,7 @@ package dev.omatheusmesmo.selfmat.nes.emulator.core.ppu;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.ICartridge;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.Mapper;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
 
 /**
  * The 14-bit address space of the PPU: pattern tables on the cartridge ($0000-$1FFF), nametables in VRAM
@@ -79,5 +80,10 @@ public final class PpuBus {
     private static int paletteIndex(int address) {
         int index = address & (PALETTE_SIZE - 1);
         return (index & 0b11) == 0 ? index & 0x0F : index;
+    }
+
+    void sync(StateStream state) {
+        state.sync(vram);
+        state.sync(palette);
     }
 }

@@ -8,6 +8,7 @@ import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.PpuBus;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.ICartridge;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.Mapper;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
 
 /**
  * The console: owns the components and the master clock that keeps them in step.
@@ -140,5 +141,50 @@ public final class Nes {
     /** @return The system bus. */
     public Bus bus() {
         return bus;
+    }
+
+    /**
+     * @return Everything needed to continue later from this exact point, except the ROM itself.
+     */
+    public byte[] saveState() {
+        StateStream state = StateStream.saving();
+        sync(state);
+        return state.toByteArray();
+    }
+
+    /**
+     * Continues from a point saved by {@link #saveState()} with the same ROM. The picture only changes when the next
+     * frame runs.
+     * @throws IllegalArgumentException If the state does not fit this console, which then stays as it was.
+     */
+    public void loadState(byte[] saved) {
+        byte[] current = saveState();
+        try {
+            restore(saved);
+        } catch (RuntimeException e) {
+            restore(current);
+            throw new IllegalArgumentException("The saved state does not belong to this game", e);
+        }
+    }
+
+    private void restore(byte[] saved) {
+        StateStream state = StateStream.loading(saved);
+        sync(state);
+        if (!state.isFinished()) {
+            throw new IllegalArgumentException("The state is longer than expected");
+        }
+    }
+
+    private void sync(StateStream state) {
+        mapper.sync(state);
+        bus.sync(state);
+        cpu.sync(state);
+        ppu.sync(state);
+        controller1.sync(state);
+        controller2.sync(state);
+        cpuPhase = state.sync(cpuPhase);
+        masterClock = state.sync(masterClock);
+        cpuCycles = state.sync(cpuCycles);
+        nmiAsserted = state.sync(nmiAsserted);
     }
 }

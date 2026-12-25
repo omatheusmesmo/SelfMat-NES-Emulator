@@ -2,6 +2,7 @@ package dev.omatheusmesmo.selfmat.nes.emulator.core.cpu;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.cpu.opcode.*;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.memory.Bus;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
 
 import static dev.omatheusmesmo.selfmat.nes.emulator.core.cpu.CpuConstants.*;
 
@@ -362,5 +363,23 @@ public class CPU {
         int lo = read(pointer) & BYTE_MASK;
         int hi = read((pointer & 0xFF00) | ((pointer + 1) & BYTE_MASK)) & BYTE_MASK;
         return (hi << BITS_PER_BYTE) | lo;
+    }
+
+    public void sync(StateStream state) {
+        accumulator = state.sync(accumulator);
+        indexX = state.sync(indexX);
+        indexY = state.sync(indexY);
+        programCounter = state.sync(programCounter);
+        stackPointer = state.sync(stackPointer);
+        statusRegister = state.sync(statusRegister);
+        pageCrossed = state.sync(pageCrossed);
+        cyclesRemaining = state.sync(cyclesRemaining);
+        stallCycles = state.sync(stallCycles);
+        effectPending = state.sync(effectPending);
+        interruptDetected = state.sync(interruptDetected);
+        interruptSamplingSkipped = state.sync(interruptSamplingSkipped);
+        nmiVectorChosen = state.sync(nmiVectorChosen);
+        nmiPending = state.sync(nmiPending);
+        irqLine = state.sync(irqLine);
     }
 }

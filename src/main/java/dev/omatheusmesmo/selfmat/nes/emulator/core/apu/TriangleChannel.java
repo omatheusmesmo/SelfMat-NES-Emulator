@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.apu;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
+
 /**
  * The triangle wave channel, normally used for bass. It has no volume control, only two duration counters.
  */
@@ -76,5 +78,16 @@ final class TriangleChannel {
 
     int output() {
         return position <= PEAK ? PEAK - position : position - PEAK - 1;
+    }
+
+    void sync(StateStream state) {
+        length.sync(state);
+        position = state.sync(position);
+        period = state.sync(period);
+        timer = state.sync(timer);
+        control = state.sync(control);
+        linearReloadValue = state.sync(linearReloadValue);
+        linearCounter = state.sync(linearCounter);
+        linearReload = state.sync(linearReload);
     }
 }

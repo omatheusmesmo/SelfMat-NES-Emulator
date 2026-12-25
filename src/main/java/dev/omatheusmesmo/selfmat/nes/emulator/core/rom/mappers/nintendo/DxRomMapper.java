@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.nintendo;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.BankedMapper;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
 
 /**
  * Mapper 206: the simpler chip that came before the MMC3. It has the same bank registers, but no IRQ, no choice of
@@ -42,5 +43,11 @@ public class DxRomMapper extends BankedMapper {
             case 6, 7 -> mapPrg(selectedRegister - 6, 1, value & 0x0F);
             default -> mapChr(selectedRegister + 2, 1, value & 0x3F);
         }
+    }
+
+    @Override
+    public void sync(StateStream state) {
+        super.sync(state);
+        selectedRegister = state.sync(selectedRegister);
     }
 }

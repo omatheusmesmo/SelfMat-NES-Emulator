@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.apu;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
+
 import java.util.function.IntUnaryOperator;
 
 /**
@@ -129,5 +131,23 @@ final class DmcChannel {
                 irqPending = irqEnabled;
             }
         }
+    }
+
+    void sync(StateStream state) {
+        irqEnabled = state.sync(irqEnabled);
+        irqPending = state.sync(irqPending);
+        loop = state.sync(loop);
+        period = state.sync(period);
+        timer = state.sync(timer);
+        level = state.sync(level);
+        sampleAddress = state.sync(sampleAddress);
+        sampleLength = state.sync(sampleLength);
+        currentAddress = state.sync(currentAddress);
+        bytesRemaining = state.sync(bytesRemaining);
+        buffer = state.sync(buffer);
+        bufferFull = state.sync(bufferFull);
+        shiftRegister = state.sync(shiftRegister);
+        bitsRemaining = state.sync(bitsRemaining);
+        silent = state.sync(silent);
     }
 }

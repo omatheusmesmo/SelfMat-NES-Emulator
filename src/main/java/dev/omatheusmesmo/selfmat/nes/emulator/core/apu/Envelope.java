@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.apu;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
+
 /**
  * Volume of the pulse and noise channels: either constant or a decay from 15 to 0, clocked every quarter frame.
  */
@@ -46,5 +48,14 @@ final class Envelope {
 
     int volume() {
         return constantVolume ? period : decay;
+    }
+
+    void sync(StateStream state) {
+        loop = state.sync(loop);
+        constantVolume = state.sync(constantVolume);
+        period = state.sync(period);
+        restart = state.sync(restart);
+        divider = state.sync(divider);
+        decay = state.sync(decay);
     }
 }

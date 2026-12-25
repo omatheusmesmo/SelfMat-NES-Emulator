@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.nintendo;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.PpuPhase;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
 
 import java.util.Arrays;
 
@@ -197,5 +198,23 @@ final class Mmc5Background {
     int patternIndex(int address) {
         int bank = insideSplit ? splitBank : upperPatternBits << 6 | extendedAttribute & 0x3F;
         return bank * PATTERN_BANK_SIZE + (address & (PATTERN_BANK_SIZE - 1));
+    }
+
+    void sync(StateStream state) {
+        state.sync(ram);
+        ramMode = state.sync(ramMode);
+        nametableSources = state.sync(nametableSources);
+        fillTile = state.sync(fillTile);
+        fillPalette = state.sync(fillPalette);
+        upperPatternBits = state.sync(upperPatternBits);
+        splitControl = state.sync(splitControl);
+        splitScroll = state.sync(splitScroll);
+        splitBank = state.sync(splitBank);
+        phase = state.sync(phase, PpuPhase.values());
+        line = state.sync(line);
+        column = state.sync(column);
+        attributeIsNext = state.sync(attributeIsNext);
+        insideSplit = state.sync(insideSplit);
+        extendedAttribute = state.sync(extendedAttribute);
     }
 }

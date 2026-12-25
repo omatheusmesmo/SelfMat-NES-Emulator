@@ -3,6 +3,7 @@ package dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.nintendo;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Mmc5Audio;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.PpuPhase;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.Mapper;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
 
 import java.util.Arrays;
 
@@ -323,5 +324,32 @@ public class Mmc5Mapper extends Mapper {
     @Override
     public boolean irqPending() {
         return irqEnabled && irqReached || audio.irqPending();
+    }
+
+    @Override
+    public void sync(StateStream state) {
+        super.sync(state);
+        background.sync(state);
+        audio.sync(state);
+        state.sync(prgBankRegisters);
+        state.sync(prgOffsets);
+        state.sync(prgWindowIsRam);
+        prgMode = state.sync(prgMode);
+        ramProtection1 = state.sync(ramProtection1);
+        ramProtection2 = state.sync(ramProtection2);
+        state.sync(chrBankRegisters);
+        state.sync(spriteOffsets);
+        state.sync(backgroundOffsets);
+        chrMode = state.sync(chrMode);
+        upperChrBits = state.sync(upperChrBits);
+        backgroundBanksWrittenLast = state.sync(backgroundBanksWrittenLast);
+        tallSprites = state.sync(tallSprites);
+        insidePicture = state.sync(insidePicture);
+        scanline = state.sync(scanline);
+        irqScanline = state.sync(irqScanline);
+        irqEnabled = state.sync(irqEnabled);
+        irqReached = state.sync(irqReached);
+        factor1 = state.sync(factor1);
+        factor2 = state.sync(factor2);
     }
 }

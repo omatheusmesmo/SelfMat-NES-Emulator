@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.apu;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
+
 /**
  * The sound of the MMC5: two pulse channels like those of the console, without the sweep, and a level that the game
  * sets directly to play recorded sound.
@@ -122,5 +124,16 @@ public final class Mmc5Audio {
         write(RECORDED_MODE, 0);
         recordedLevel = 0;
         endReached = false;
+    }
+
+    public void sync(StateStream state) {
+        pulse1.sync(state);
+        pulse2.sync(state);
+        recordedLevel = state.sync(recordedLevel);
+        followsReads = state.sync(followsReads);
+        irqEnabled = state.sync(irqEnabled);
+        endReached = state.sync(endReached);
+        oddCycle = state.sync(oddCycle);
+        envelopeCycle = state.sync(envelopeCycle);
     }
 }

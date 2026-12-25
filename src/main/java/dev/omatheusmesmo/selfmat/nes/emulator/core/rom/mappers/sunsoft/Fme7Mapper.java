@@ -2,6 +2,7 @@ package dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.sunsoft;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.MirroringMode;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers.BankedMapper;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
 
 /**
  * Mapper 69: the Sunsoft FME-7, used by Batman: Return of the Joker and Gimmick!. One register selects a command and
@@ -109,5 +110,17 @@ public class Fme7Mapper extends BankedMapper {
     @Override
     public boolean irqPending() {
         return irqPending;
+    }
+
+    @Override
+    public void sync(StateStream state) {
+        super.sync(state);
+        audio.sync(state);
+        command = state.sync(command);
+        lowWindow = state.sync(lowWindow);
+        counter = state.sync(counter);
+        counterEnabled = state.sync(counterEnabled);
+        irqEnabled = state.sync(irqEnabled);
+        irqPending = state.sync(irqPending);
     }
 }
