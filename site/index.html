@@ -79,6 +79,15 @@ legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-pat
 #pause[hidden] { display: none; }
 .credit { margin-top: 14px; font-size: .92rem; line-height: 1.5; color: var(--dim); }
 
+/* Tour */
+.tour p { margin-top: 22px; }
+.tour video { display: block; width: 100%; aspect-ratio: 1280 / 800; margin-top: 40px; border-radius: 12px; border: 1px solid var(--line); background: #000; }
+#chapters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+#chapters button { cursor: pointer; padding: 8px 13px; border-radius: 8px; border: 1px solid var(--line); background: var(--ground); color: var(--soft); font: 560 .92rem/1.3 Recursive; font-variation-settings: "MONO" 0, "CASL" .4; }
+#chapters button:hover { border-color: var(--dim); color: var(--text); }
+#chapters button[aria-current] { background: var(--cream); border-color: var(--cream); color: #241804; }
+.tour #now { margin-top: 18px; min-height: 3.3em; color: var(--text); }
+
 /* 147 */
 .proof { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 40px clamp(28px, 5vw, 84px); align-items: end; }
 .proof p { margin-top: 22px; }
@@ -160,6 +169,15 @@ footer .small { color: var(--dim); font-size: .95rem; margin-top: 34px; }
       <div class="under"><p class="credit">The filters above are the ones in the emulator, running in your browser. The game is <em>BladeBuster</em>, free homebrew by HLC Project.</p><button type="button" id="pause" hidden>Pause</button></div>
     </div>
   </div>
+</section>
+
+<section class="tour" id="tour">
+  <h2>From an empty window to the last menu.</h2>
+  <p>The emulator itself, recorded with its sound. Watch it all, or jump to what you want to see.</p>
+  <video id="film" controls playsinline preload="none" poster="img/tour.webp" src="tour.mp4" aria-describedby="now"><track kind="captions" src="tour.vtt" srclang="en" label="English"></video>
+  <div id="chapters"></div>
+  <p id="now">The emulator opens, plays a game and goes through its menus.</p>
+  <p class="credit">Narrated with an AI voice. The game is <i>BladeBuster</i>, free homebrew by HLC Project.</p>
 </section>
 
 <section class="proof" id="proof">
@@ -247,6 +265,40 @@ java -jar target/selfmat-nes-emulator-*.jar path/to/games</pre>
 
 <script type="module">
 const $ = id => document.getElementById(id);
+const CHAPTERS = [
+  [0.27, "First run", "The first time it opens, the library is empty."],
+  [8.53, "Add your games", "O opens the file explorer of the system. Choose a folder and its games are in the library."],
+  [15.1, "Library", "Every game in the folder, with its cartridge board. The chosen one runs as its own preview, and its colors light the window."],
+  [25.97, "Library menu", "Esc opens it: a single game, more folders, or one to take out. The files stay where they are."],
+  [35.97, "Play", "Enter starts the game. The light around the picture follows it."],
+  [47.87, "Rewind", "Hold R and the game runs backwards, to try again from before the mistake."],
+  [53.17, "Cheats", "Game Genie codes and memory codes. This one never lets the ships run out."],
+  [61.63, "Speed", "Fast forward at two, four or eight times the speed. Or freeze the game and move one frame at a time."],
+  [68.8, "Filters", "C goes through the eight filters, from a television with an old cable to shapes in relief."],
+  [84.03, "Save states", "Save at any moment. Each slot shows the picture of where you were."],
+  [92.53, "Sound", "The same game through a television speaker, then in stereo with the echo of a room."],
+  [109.73, "Screen", "The shape of a television, square pixels or the whole window, and how much margin to leave."],
+  [117.0, "Controls", "Every button can move, for two players, on the keyboard or on a gamepad."],
+  [124.43, "Online", "One player waits and the other joins. Both consoles run in step."],
+  [129.97, "Debugger", "Stop the console and walk through the game one instruction at a time, with its memory and palettes in view."],
+  [138.57, "Console", "American, European or the clone of Eastern Europe, each at its own speed."],
+  [145.03, "The end", "Free and open source. The native version does not need Java."]
+];
+const film = document.getElementById("film"), now = document.getElementById("now");
+const chapterButtons = CHAPTERS.map(([time, name]) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = name;
+  button.addEventListener("click", () => { film.currentTime = time; film.play(); });
+  document.getElementById("chapters").append(button);
+  return button;
+});
+film.addEventListener("timeupdate", () => {
+  const current = CHAPTERS.findLastIndex(([time]) => film.currentTime >= time - .05);
+  chapterButtons.forEach((button, index) => index === current ? button.setAttribute("aria-current", "true") : button.removeAttribute("aria-current"));
+  now.textContent = CHAPTERS[current][2];
+});
+
 const REPOSITORY = "omatheusmesmo/selfmat-nes";
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
