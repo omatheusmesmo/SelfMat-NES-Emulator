@@ -13,6 +13,9 @@ on:
 permissions:
   contents: read
 
+env:
+  SDL: 3.4.22
+
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: true
@@ -54,6 +57,29 @@ jobs:
         env:
           NATIVE_IMAGE_OPTIONS: ${{ matrix.native-options }}
 
+      - name: Build SDL3 for Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y cmake ninja-build pkg-config libasound2-dev libpulse-dev libpipewire-0.3-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
+            libxkbcommon-dev libwayland-dev libdecor-0-dev libdrm-dev libgbm-dev libgl1-mesa-dev libgles2-mesa-dev \
+            libegl1-mesa-dev libdbus-1-dev libudev-dev libibus-1.0-dev > /dev/null
+          curl -fsSL -o sdl.tar.gz "https://github.com/libsdl-org/SDL/releases/download/release-$SDL/SDL3-$SDL.tar.gz"
+          echo "$SHA256  sdl.tar.gz" | sha256sum --check
+          tar -xzf sdl.tar.gz
+          cmake -S "SDL3-$SDL" -B sdl-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSDL_STATIC=OFF -DSDL_TEST_LIBRARY=OFF
+          cmake --build sdl-build
+          mkdir sdl
+          cp -L sdl-build/libSDL3.so.0 "SDL3-$SDL/LICENSE.txt" sdl
+          strip --strip-unneeded sdl/libSDL3.so.0
+          config=$(find sdl-build -name SDL_build_config.h -print -quit)
+          for feature in VIDEO_DRIVER_WAYLAND VIDEO_DRIVER_X11 AUDIO_DRIVER_PIPEWIRE AUDIO_DRIVER_PULSEAUDIO AUDIO_DRIVER_ALSA GPU_VULKAN; do
+            grep -q "define SDL_$feature 1" "$config" || { echo "SDL3 was built without $feature"; exit 1; }
+          done
+        env:
+          SHA256: 60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
+
       - name: Get SDL3 for Windows
         if: runner.os == 'Windows'
         run: |
@@ -61,12 +87,21 @@ jobs:
           echo "$SHA256  sdl.zip" | sha256sum --check
           7z x sdl.zip -osdl SDL3.dll LICENSE.txt
         env:
-          SDL: 3.4.22
           SHA256: 274a51d063f1e66dc4a529af80e52e5f9de382be3f045b84f0560d76b277f417
 
       - name: Get SDL3 for macOS
         if: runner.os == 'macOS'
-        run: brew install sdl3
+        run: |
+          curl -fsSL -o sdl.dmg "https://github.com/libsdl-org/SDL/releases/download/release-$SDL/SDL3-$SDL.dmg"
+          echo "$SHA256  sdl.dmg" | shasum -a 256 --check
+          hdiutil attach -quiet -nobrowse -mountpoint sdl-image sdl.dmg
+          mkdir sdl
+          lipo -thin arm64 -output sdl/libSDL3.0.dylib \
+            sdl-image/SDL3.xcframework/macos-arm64_x86_64/SDL3.framework/Versions/A/SDL3
+          cp "$(find sdl-image -name 'LICENSE.txt' -print -quit)" sdl/LICENSE.txt
+          hdiutil detach -quiet sdl-image
+        env:
+          SHA256: 9f5e89a9280b25ed82fc74f647d56fc75e5aac10da3e79851db43c9725365231
 
       - name: Put the package together
         run: |
@@ -74,12 +109,12 @@ jobs:
           name="selfmat-nes-${jar#selfmat-nes-emulator-}-${{ matrix.system }}"
           mkdir -p dist "$name"
           cp README.md LICENSE THIRD-PARTY-NOTICES.md "$name"
+          cp sdl/LICENSE.txt "$name/SDL3-LICENSE.txt"
           if [ "$RUNNER_OS" = Windows ]; then
             cp target/selfmat-nes.exe sdl/SDL3.dll "$name"
-            cp sdl/LICENSE.txt "$name/SDL3-LICENSE.txt"
             7z a "dist/$name.zip" "$name"
           else
-            cp target/selfmat-nes "$name"
+            cp target/selfmat-nes sdl/libSDL3* "$name"
             tar -czf "dist/$name.tar.gz" "$name"
           fi
           if [ "$RUNNER_OS" = Linux ]; then
@@ -91,13 +126,13 @@ jobs:
         run: |
           rom=src/test/resources/nestest/nestest.nes
           if [ "$RUNNER_OS" = Linux ]; then
-            docker run --rm -v "$PWD:/work" -w /work debian:13 bash -c \
-              "apt-get -qq update && apt-get -qq install -y libsdl3-0 > /dev/null && tools/try-start.sh '$PACKAGE/selfmat-nes' $rom"
+            docker run --rm -v "$PWD:/work" -w /work debian:12 tools/try-start.sh "$PACKAGE/selfmat-nes" $rom
           elif [ "$RUNNER_OS" = Windows ]; then
             tools/try-start.sh "$PACKAGE/selfmat-nes.exe" $rom
             PATH="$PWD/sdl:$PATH" tools/try-start.sh java -jar target/selfmat-nes-emulator-*.jar $rom
           else
             tools/try-start.sh "$PACKAGE/selfmat-nes" $rom
+            brew install --quiet sdl3
             tools/try-start.sh java ${{ matrix.java-options }} -jar target/selfmat-nes-emulator-*.jar $rom
           fi
 

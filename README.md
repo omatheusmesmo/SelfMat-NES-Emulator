@@ -40,12 +40,12 @@ The [releases](https://github.com/omatheusmesmo/selfmat-nes/releases) have these
 
 | Package | Needs | |
 |---|---|---|
-| Linux x64 | SDL3 | The system it is developed on |
-| Windows x64 | Nothing else, SDL3 is included | Experimental |
-| macOS on Apple silicon | SDL3 | Experimental, and without the video filters |
+| Linux x64 | Nothing else | The system it is developed on |
+| Windows x64 | Nothing else | Experimental |
+| macOS on Apple silicon | Nothing else | Experimental, and without the video filters |
 | `.jar`, for any system | Java 25 and SDL3 | |
 
-[SDL3](https://www.libsdl.org/) draws the window, plays the sound and reads the gamepads. Install it with your package manager, for example `pacman -S sdl3`, `apt install libsdl3-0` or `brew install sdl3`.
+[SDL3](https://www.libsdl.org/) draws the window, plays the sound and reads the gamepads. It is included in the packages, which use the one of your system when there is one. For the `.jar`, install it with your package manager, for example `pacman -S sdl3`, `apt install libsdl3-0` or `brew install sdl3`.
 
 *Experimental* means that the package is built and started automatically, but nobody has played with it yet. They are not signed, so Windows and macOS warn about them the first time.
 
@@ -150,7 +150,7 @@ The registers of the PPU and the APU appear as `--` in the memory, because readi
 
 ### Native executable
 
-With [GraalVM 25](https://www.graalvm.org/) the emulator can be compiled ahead of time. The result does not need Java, but it still needs SDL3.
+With [GraalVM 25](https://www.graalvm.org/) the emulator can be compiled ahead of time. The result does not need Java, but it still needs SDL3, in the system or next to the executable.
 
 ```bash
 sdk env install

@@ -8,7 +8,10 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
+import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_BOOLEAN;
@@ -39,6 +42,7 @@ final class Sdl {
     private static final String[] LIBRARY_NAMES = {
             "libSDL3.so.0", "libSDL3.0.dylib", "SDL3.dll", "/opt/homebrew/lib/libSDL3.0.dylib"
     };
+    private static final String[] BUNDLED_NAMES = {"libSDL3.so.0", "libSDL3.0.dylib"};
     private static final long MAX_STRING_BYTES = 1 << 16;
 
     private static final Linker LINKER = Linker.nativeLinker();
@@ -367,15 +371,28 @@ final class Sdl {
         }
     }
 
+    /** The library of the system goes first, because it knows its desktop better than the one that comes with the emulator. */
     private static SymbolLookup openLibrary() {
-        for (String name : LIBRARY_NAMES) {
-            try {
-                return SymbolLookup.libraryLookup(name, Arena.global());
-            } catch (IllegalArgumentException e) {
-                continue;
-            }
+        return Stream.concat(Arrays.stream(LIBRARY_NAMES), bundledLibraries())
+                .map(Sdl::open)
+                .flatMap(Optional::stream)
+                .findFirst()
+                .orElseThrow(SdlNotFoundException::new);
+    }
+
+    /** @return Where the library is in the packages with the native executable. */
+    private static Stream<String> bundledLibraries() {
+        return ProcessHandle.current().info().command().map(Path::of).map(Path::getParent).stream()
+                .flatMap(folder -> Arrays.stream(BUNDLED_NAMES).map(folder::resolve))
+                .map(Path::toString);
+    }
+
+    private static Optional<SymbolLookup> open(String library) {
+        try {
+            return Optional.of(SymbolLookup.libraryLookup(library, Arena.global()));
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
         }
-        throw new SdlNotFoundException();
     }
 
     private static MethodHandle function(String name, MemoryLayout result, MemoryLayout... parameters) {
