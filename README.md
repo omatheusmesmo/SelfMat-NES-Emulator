@@ -25,6 +25,7 @@ A **Nintendo Entertainment System emulator** written in Java, with an interface 
 - **Seven video filters**: televisions, arcade monitor, scanlines, handheld LCD, smooth upscaling and sharp pixels.
 - **Sound** in stereo, with tones, echo and a switch for each channel.
 - **American, Japanese and European** games, each at the speed of its console.
+- **Online play** for two, by address.
 - **Debugger** with breakpoints, steps, registers and memory next to the picture.
 - **Accurate where it matters**: checked against the `nestest` log and public test ROMs for the processor, the picture and the sound.
 
@@ -88,6 +89,16 @@ Games for the Zapper need the light gun in the second port, which *Controls* swa
 **Save states** keep a moment of any game. The pause menu shows a picture of each of the five slots, and F5 and F8 save and load the last one used. A game that is closed can be continued from *Last session*. The files are next to the ROM.
 
 **Cheats** are in the pause menu too. They take Game Genie codes (`SXIOPO`) and raw ones, which are an address and a value (`0075:09`), with the expected value in the middle if there is one (`94A7?03:02`). A name may follow the code, and the list is kept in a `.cheats` text file next to the ROM.
+
+### Playing online
+
+Two players on different computers can share a game. Both open the same ROM. One chooses *Play online*, *Wait for a player* in the pause menu, which shows the addresses of the computer, and the other one writes one of them under *Join a player*. The one who waits is player 1, and both use their usual keys for player 1.
+
+The game continues from where the first player was. The two consoles run on their own and only exchange buttons, so it needs very little from the network, but a slow connection makes the buttons take effect later. When a player opens the menu, the game waits.
+
+- Over the internet, the router of the player who waits must send TCP port 26502 to that computer, or both must be in the same virtual network.
+- Cheats, rewind, fast forward, saved states, the light gun and the debugger are off while the game is shared. The saved games of the player who joins do not change.
+- The connection is neither encrypted nor protected by a password. Play with people you know.
 
 ### Debugger
 

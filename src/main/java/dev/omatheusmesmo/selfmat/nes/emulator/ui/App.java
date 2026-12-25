@@ -3,6 +3,8 @@ package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Apu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
+import dev.omatheusmesmo.selfmat.nes.emulator.netplay.Handshake;
+import dev.omatheusmesmo.selfmat.nes.emulator.netplay.Invitation;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Event;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Speaker;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Window;
@@ -31,6 +33,7 @@ public final class App {
     private static final String TITLE = "SelfMat NES";
     private static final int ROWS_PER_PAGE = 8;
     private static final double PREVIEW_DELAY_SECONDS = 0.25;
+    private static final String ONLY_ALONE = "Not while playing online";
     private static final int MAX_TEXT = 60;
     private static final int VOLUME_STEP = 10;
     private static final DateTimeFormatter SCREENSHOT_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH.mm.ss.SSS");
@@ -58,6 +61,8 @@ public final class App {
     private String notice = "";
     private double noticeSeconds;
     private GameSession session;
+    private Invitation invitation;
+    private Menu invitationMenu;
     private String failure;
     private double untilPreview;
     private boolean running = true;
@@ -129,6 +134,9 @@ public final class App {
             stopSession();
             showLibrary();
         }
+        if (session != null) {
+            followSharing();
+        }
         if (mode == Mode.PLAYING && session.isAtBreakpoint()) {
             openDebugger();
         }
@@ -191,7 +199,7 @@ public final class App {
             for (int player = 0; player < Bindings.PLAYERS; player++) {
                 session.hold(player, inputs.buttons(player), inputs.turboButtons(player));
             }
-            speed = Controls.speed(inputs);
+            speed = session.isShared() ? Speed.NORMAL : Controls.speed(inputs);
             session.setSpeed(speed);
         }
     }
@@ -310,6 +318,10 @@ public final class App {
     }
 
     void loadState(int target) {
+        if (isShared()) {
+            announce(ONLY_ALONE);
+            return;
+        }
         String done = target == StateSlots.LAST_SESSION ? "Back to the last session" : "Loaded slot " + target;
         useState(target, done, session -> session.loadState(target));
     }
@@ -394,8 +406,90 @@ public final class App {
         session.setPaused(false);
     }
 
+    private boolean isShared() {
+        return session != null && session.isShared();
+    }
+
+    /** Waits for another player, with the game stopped at the moment that both will start from. */
+    void invite() {
+        try {
+            show(Invitation.host(Handshake.DEFAULT_PORT, session.romChecksum(), session.region(), session.copyConsole()));
+        } catch (IOException e) {
+            announce("Port " + Handshake.DEFAULT_PORT + " is in use");
+        }
+    }
+
+    void join(Invitation.Destination destination) {
+        closeMenu();
+        show(Invitation.join(destination, session.romChecksum()));
+    }
+
+    private void show(Invitation attempt) {
+        invitation = attempt;
+        invitationMenu = gameMenus.waiting(attempt.isHosting());
+        openMenu(invitationMenu);
+    }
+
+    private void cancelInvitation() {
+        if (invitation != null) {
+            invitation.close();
+            invitation = null;
+        }
+    }
+
+    void stopSharing() {
+        session.stopSharing();
+        resume();
+    }
+
+    /** Starts the shared game when the other player comes, and goes on alone when they leave. */
+    private void followSharing() {
+        if (invitation != null && menu() != invitationMenu) {
+            cancelInvitation();
+        }
+        if (invitation != null) {
+            try {
+                invitation.start().ifPresent(this::share);
+            } catch (IOException e) {
+                invitation = null;
+                closeMenu();
+                announce(e.getMessage());
+            }
+        }
+        session.takeSharingEnd().ifPresent(this::announce);
+        if (session.isWaitingForPlayer()) {
+            announce("Waiting for the other player");
+        }
+    }
+
+    /** The guest starts the game again, because its console must be like the one of the host and its saves must not change. */
+    private void share(Handshake.Start start) {
+        boolean hosting = invitation.isHosting();
+        invitation = null;
+        try {
+            if (!hosting) {
+                RomEntry rom = session.rom();
+                stopSession();
+                session = new GameSession(rom, start.region(), speaker, false);
+                session.setSound(settings.sound());
+            }
+            session.setPaused(true);
+            session.share(start);
+            resume();
+            announce("You are player " + (start.netplay().player() + 1));
+        } catch (IOException | IllegalArgumentException e) {
+            start.netplay().close();
+            announce("The game could not be shared");
+            if (session == null) {
+                showLibrary();
+            }
+        }
+    }
+
     private void toggleDebugger() {
-        if (mode == Mode.DEBUGGING) {
+        if (isShared()) {
+            announce(ONLY_ALONE);
+        } else if (mode == Mode.DEBUGGING) {
             resume();
         } else if (mode != Mode.LIBRARY) {
             openDebugger();
@@ -612,6 +706,7 @@ public final class App {
     }
 
     private void stopSession() {
+        cancelInvitation();
         if (session != null) {
             session.stop();
             session = null;

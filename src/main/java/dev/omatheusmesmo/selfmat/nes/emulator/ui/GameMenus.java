@@ -1,6 +1,8 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Channel;
+import dev.omatheusmesmo.selfmat.nes.emulator.netplay.Handshake;
+import dev.omatheusmesmo.selfmat.nes.emulator.netplay.Invitation;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Window;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sound.SoundProfile;
 
@@ -31,6 +33,21 @@ final class GameMenus {
     }
 
     Menu main() {
+        return app.session().isShared() ? shared() : alone();
+    }
+
+    private Menu shared() {
+        return new Menu(null)
+                .add("Resume", app::closeMenu)
+                .add("Save state", () -> app.openMenu(saveStates()))
+                .add("Controls", () -> app.openMenu(controls()))
+                .add("Sound", this::volume, () -> app.openMenu(sound()))
+                .add("Screen", this::filterName, () -> app.openMenu(screen()))
+                .add("Play alone", app::stopSharing)
+                .add("Back to library", app::leaveGame);
+    }
+
+    private Menu alone() {
         return new Menu(null)
                 .add("Resume", app::closeMenu)
                 .add("Save state", () -> app.openMenu(saveStates()))
@@ -40,9 +57,39 @@ final class GameMenus {
                 .add("Sound", this::volume, () -> app.openMenu(sound()))
                 .add("Screen", this::filterName, () -> app.openMenu(screen()))
                 .add("Console", () -> app.session().region().name(), app::changeRegion)
+                .add("Play online", () -> app.openMenu(online()))
                 .add("Debugger", app::openDebugger)
                 .add("Restart game", app::restart)
                 .add("Back to library", app::leaveGame);
+    }
+
+    private Menu online() {
+        return new Menu("PLAY ONLINE")
+                .add("Wait for a player", app::invite)
+                .add("Join a player", () -> app.openMenu(join()))
+                .add("Back", app::closeMenu);
+    }
+
+    private Menu join() {
+        app.askText(text -> {
+            Optional<Invitation.Destination> destination = Invitation.Destination.parse(text);
+            destination.ifPresentOrElse(app::join, () -> app.announce("This is not a valid address"));
+            return destination.isPresent();
+        });
+        return new Menu("WRITE THE ADDRESS OF THE PLAYER WHO WAITS")
+                .add("Address", () -> app.typed().isEmpty() ? "192.168.0.10" : app.typed() + "_", () -> { });
+    }
+
+    /** Shown while there is an invitation. Leaving this menu cancels it. */
+    Menu waiting(boolean hosting) {
+        Menu menu = new Menu(hosting ? "WAITING FOR A PLAYER" : "LOOKING FOR THE PLAYER");
+        menu.add("Cancel", app::closeMenu);
+        if (hosting) {
+            for (String address : Invitation.addresses()) {
+                menu.add(address, () -> "port " + Handshake.DEFAULT_PORT, () -> { });
+            }
+        }
+        return menu;
     }
 
     private String filterName() {
@@ -208,7 +255,9 @@ final class GameMenus {
 
     private Menu controls() {
         Menu menu = new Menu("CONTROLS");
-        addChoice(menu, "Second port", () -> app.session().hasZapper() ? "Light gun" : "Controller", steps -> app.changeSecondPort());
+        if (!app.session().isShared()) {
+            addChoice(menu, "Second port", () -> app.session().hasZapper() ? "Light gun" : "Controller", steps -> app.changeSecondPort());
+        }
         for (int player = 0; player < Bindings.PLAYERS; player++) {
             for (Bindings.Device device : Bindings.Device.values()) {
                 int chosenPlayer = player;

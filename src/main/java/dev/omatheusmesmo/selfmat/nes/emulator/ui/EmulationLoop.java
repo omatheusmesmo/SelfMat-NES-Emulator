@@ -7,6 +7,7 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Runs a console on its own thread at the frame rate of its region. The console is only touched by that thread, so
@@ -29,6 +30,7 @@ final class EmulationLoop {
     private volatile boolean paused;
     private volatile boolean atBreakpoint;
     private volatile Speed speed = Speed.NORMAL;
+    private volatile Predicate<Nes> gate = console -> true;
     private final ReentrantLock console = new ReentrantLock(true);
 
     /**
@@ -56,6 +58,11 @@ final class EmulationLoop {
 
     void setSpeed(Speed speed) {
         this.speed = speed;
+    }
+
+    /** @param gate Asked before each frame, on the emulation thread, whether the frame can run already. */
+    void setGate(Predicate<Nes> gate) {
+        this.gate = gate;
     }
 
     void setPaused(boolean paused) {
@@ -113,6 +120,9 @@ final class EmulationLoop {
 
     /** Going back also runs a frame, which draws the picture of the restored state. */
     private Void runFrame(Nes nes) {
+        if (!gate.test(nes)) {
+            return null;
+        }
         boolean backwards = speed == Speed.REWIND;
         if (backwards && !rewind.stepBack(nes)) {
             return null;
