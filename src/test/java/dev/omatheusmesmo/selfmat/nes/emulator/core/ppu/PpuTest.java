@@ -85,4 +85,26 @@ class PpuTest {
         assertEquals(0, ppu.dot());
         assertEquals(0, ppu.frameCount());
     }
+
+    @Test
+    @DisplayName("a write-only register returns the last value that went through any of them, until it fades")
+    void registerLinesHoldTheirValue() {
+        Ppu ppu = newPpu();
+
+        ppu.writeRegister(2, (byte) 0x5A);
+        assertEquals(0x5A, ppu.readRegister(0));
+
+        clock(ppu, 2 * 60 * DOTS_PER_FRAME);
+        assertEquals(0, ppu.readRegister(0));
+    }
+
+    @Test
+    @DisplayName("reading the status only refreshes its three bits")
+    void statusDrivesThreeBits() {
+        Ppu ppu = newPpu();
+        ppu.writeRegister(2, (byte) 0xFF);
+
+        assertEquals(0x1F, ppu.readRegister(2));
+        assertEquals(0x1F, ppu.readRegister(0));
+    }
 }
