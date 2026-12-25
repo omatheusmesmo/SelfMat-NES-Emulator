@@ -34,18 +34,12 @@ public final class CpuConstants {
     // --- Memory Addresses ---
     /** Low byte address for the NMI Vector (0xFFFA). */
     public static final int NMI_VECTOR_LOW = 0xFFFA;
-    /** High byte address for the NMI Vector (0xFFFB). */
-    public static final int NMI_VECTOR_HIGH = 0xFFFB;
-    /** CPU cycles taken by the BRK, IRQ and NMI entry sequence. */
-    public static final int INTERRUPT_CYCLES = 7;
     /** Low byte address for the Reset Vector (0xFFFC). */
     public static final int RESET_VECTOR_LOW = 0xFFFC;
     /** High byte address for the Reset Vector (0xFFFD). */
     public static final int RESET_VECTOR_HIGH = 0xFFFD;
     /** Low byte address for the Interrupt/BRK Vector (0xFFFE). */
     public static final int INTERRUPT_VECTOR_LOW = 0xFFFE;
-    /** High byte address for the Interrupt/BRK Vector (0xFFFF). */
-    public static final int INTERRUPT_VECTOR_HIGH = 0xFFFF;
     /** Initial value for the Stack Pointer on reset (0xFD). */
     public static final int INITIAL_STACK_POINTER = 0xFD;
     /** Memory address where the stack page starts (Page 1). */
@@ -60,10 +54,4 @@ public final class CpuConstants {
     public static final int INITIAL_VALUE = 0;
     /** Mask for 16-bit addresses (0xFFFF). */
     public static final int MAX_ADDRESS_VALUE = 0xFFFF;
-    /** Maximum value for a signed 8-bit number (0x7F). */
-    public static final int SIGNED_BYTE_MAX = 0x7F;
-    /** Value used for 8-bit wrap-around calculations (0x100). */
-    public static final int BYTE_WRAP = 0x100;
-    /** Sentinel value used to indicate that an instruction should operate on the Accumulator. */
-    public static final int ACCUMULATOR_SENTINEL = -1;
 }

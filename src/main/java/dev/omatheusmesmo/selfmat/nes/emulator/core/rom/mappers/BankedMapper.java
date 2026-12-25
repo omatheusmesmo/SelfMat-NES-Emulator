@@ -59,7 +59,7 @@ public abstract class BankedMapper extends Mapper {
         if (address >= CPU_PRG_ROM_START) {
             return prgRomData[prgOffsets[(address >> 13) & 0b11] + (address & (PRG_WINDOW_SIZE - 1))];
         }
-        return address >= CPU_PRG_RAM_START ? readPrgRam(address & (PRG_RAM_SIZE - 1)) : 0;
+        return address >= CPU_PRG_RAM_START ? readPrgRam(address & (PRG_RAM_SIZE - 1)) : openBus();
     }
 
     @Override

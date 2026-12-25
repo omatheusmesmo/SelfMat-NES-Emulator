@@ -155,7 +155,7 @@ The font atlas and the compiled shaders are committed under `src/main/resources/
 
 ### What works
 
-- **CPU**: all official 6502 opcodes and the predictable unofficial ones, NMI, IRQ and DMA stalls.
+- **CPU**: every 6502 opcode, official or not, except the ones that stop a real console. It uses the bus in every cycle, as the hardware does, and the two DMA units take exact cycles from it, with the side effects that games had to work around.
 - **PPU**: background with per-pixel scrolling, 8x8 and 8x16 sprites, sprite 0 hit and mid-frame effects.
 - **APU**: both pulse channels, triangle, noise and DMC.
 - **Mappers**, by the maker of the board:
@@ -183,8 +183,7 @@ The boards are checked with [Holy Mapperel](https://github.com/pinobatch/holy-ma
 
 ### Known limitations
 
-- Each CPU instruction performs all its memory accesses on its last cycle, so the dummy accesses of the hardware are not emulated.
-- The unofficial opcodes that halt the processor or behave unpredictably stop the emulation with an error message.
+- The unofficial opcodes that halt the processor stop the emulation with an error message.
 
 ---
 

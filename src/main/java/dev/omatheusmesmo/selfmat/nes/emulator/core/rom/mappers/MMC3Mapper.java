@@ -78,7 +78,7 @@ public class MMC3Mapper extends Mapper {
             if (prgRamEnabled) {
                 return prgRamData[address - CPU_PRG_RAM_START];
             }
-            return 0; // Open bus
+            return openBus();
         }
 
         if (address >= CPU_PRG_ROM_START) {
@@ -86,7 +86,7 @@ public class MMC3Mapper extends Mapper {
             int offset = address & 0x1FFF;
             return prgRomData[prgBankOffsets[bankIndex] + offset];
         }
-        return 0;
+        return openBus();
     }
 
     @Override

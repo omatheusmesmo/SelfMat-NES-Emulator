@@ -68,7 +68,7 @@ final class FcgMapper extends BankedMapper {
             return super.cpuRead(address);
         }
         if (eeprom == null) {
-            return ramEnabled ? super.cpuRead(address) : (byte) (address >> 8);
+            return ramEnabled ? super.cpuRead(address) : openBus();
         }
         return (byte) (eeprom.output() ? EEPROM_OUTPUT : 0);
     }

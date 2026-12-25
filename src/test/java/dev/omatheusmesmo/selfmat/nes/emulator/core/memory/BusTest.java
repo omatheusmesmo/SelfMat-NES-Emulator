@@ -141,7 +141,7 @@ class BusTest {
         bus.write(0x4003, (byte) 0x08);
 
         assertEquals(0x01, bus.read(0x4015));
-        assertEquals(0x40, bus.read(0x4003));
+        assertEquals(0x08, bus.read(0x4003), "the last value on the bus");
     }
 
     @Test
@@ -153,12 +153,26 @@ class BusTest {
 
         bus.write(0x4014, (byte) 0x02);
 
-        assertEquals(514, bus.takeStallCycles(), "513 cycles plus one to align on an even cycle");
-        assertEquals(0, bus.takeStallCycles());
+        assertEquals(514, runDma(), "513 cycles plus one to align, because the write was in a put cycle");
         for (int i = 0; i < 256; i++) {
             bus.write(0x2003, (byte) i);
             assertEquals((byte) (i & 0xE3), bus.read(0x2004));
         }
+    }
+
+    private int runDma() {
+        int cycles = 0;
+        do {
+            bus.clock(0);
+            cycles++;
+        } while (bus.runsDma(0x0000));
+        return cycles - 1;
+    }
+
+    private void writeStrobe(int value) {
+        bus.write(0x4016, (byte) value);
+        bus.clock(0);
+        bus.clock(0);
     }
 
     @Test
@@ -170,13 +184,42 @@ class BusTest {
         controller1.setPressed(Button.A, true);
         controller2.setPressed(Button.B, true);
 
-        bus.write(0x4016, (byte) 1);
-        bus.write(0x4016, (byte) 0);
+        writeStrobe(1);
+        writeStrobe(0);
 
-        assertEquals(0x41, bus.read(0x4016));
+        bus.write(0x0000, (byte) 0x40);
+        assertEquals(0x41, bus.read(0x4016), "the upper bits are what was on the bus");
         assertEquals(0x40, bus.read(0x4016));
         assertEquals(0x40, bus.read(0x4017));
         assertEquals(0x41, bus.read(0x4017));
+    }
+
+    @Test
+    @DisplayName("A controller takes reads in consecutive cycles as a single one")
+    void shouldClockControllerOncePerRunOfReads() {
+        Controller controller1 = new Controller();
+        bus = new Bus(mockCartridge, new Ppu(new PpuBus(mockCartridge)), controller1, new Controller());
+        controller1.setPressed(Button.A, true);
+        writeStrobe(1);
+        writeStrobe(0);
+
+        assertEquals(1, bus.read(0x4016) & 1);
+        bus.clock(0);
+        assertEquals(1, bus.read(0x4016) & 1);
+        bus.clock(0);
+        bus.clock(0);
+        assertEquals(0, bus.read(0x4016) & 1);
+    }
+
+    @Test
+    @DisplayName("Reading the APU status does not reach the bus outside the CPU chip")
+    void shouldKeepStatusInsideTheChip() {
+        bus.write(0x4015, (byte) 0x01);
+        bus.write(0x4003, (byte) 0x08);
+        bus.write(0x0000, (byte) 0x72);
+
+        assertEquals(0x21, bus.read(0x4015), "bit 5 is what was on the bus");
+        assertEquals(0x72, bus.read(0x4000));
     }
 
     // --- Cartridge Delegation Tests ---

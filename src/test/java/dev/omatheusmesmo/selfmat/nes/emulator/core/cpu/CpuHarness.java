@@ -52,8 +52,22 @@ final class CpuHarness {
         return this;
     }
 
+    /**
+     * Executes an instruction, or enters an interrupt.
+     * @return The CPU cycles that it took.
+     */
     int step() {
-        return cpu.step();
+        int cycles = 0;
+        do {
+            clock();
+            cycles++;
+        } while (!cpu.isBetweenInstructions());
+        return cycles;
+    }
+
+    void clock() {
+        bus.clock(0);
+        cpu.clock();
     }
 
     int peek(int address) {

@@ -45,8 +45,7 @@ public class NRomMapper extends Mapper {
             return handleCpuPrgRomRead(address);
         }
 
-        // Address is outside the ranges handled by this mapper
-        return 0;
+        return openBus();
     }
 
     /**
@@ -126,7 +125,7 @@ public class NRomMapper extends Mapper {
                 return prgRamData[index];
             }
         }
-        return 0; // No PRG RAM or out of bounds
+        return openBus();
     }
 
     /**

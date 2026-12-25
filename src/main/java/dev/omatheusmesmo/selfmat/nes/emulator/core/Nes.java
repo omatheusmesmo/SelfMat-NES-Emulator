@@ -71,7 +71,7 @@ public final class Nes {
         if (cpuPhase == 0) {
             cpu.setIrqLine(mapper.irqPending() || bus.apu().irqPending());
             ppu.clock();
-            bus.apu().clock(mapper.audioLevel());
+            bus.clock(mapper.audioLevel());
             mapper.clock();
             cpu.clock();
             cpuCycles++;

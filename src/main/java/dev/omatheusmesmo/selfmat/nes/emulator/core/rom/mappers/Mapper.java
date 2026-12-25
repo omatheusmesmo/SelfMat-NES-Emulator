@@ -55,6 +55,8 @@ public abstract class Mapper {
     /** Which of the boards that share the mapper number this is, or 0 when unknown. */
     protected int submapper;
 
+    private byte openBus;
+
     /** The current nametable mirroring mode. */
     private MirroringMode mirroringMode;
 
@@ -221,6 +223,16 @@ public abstract class Mapper {
         this.mirroringMode = MirroringMode.FOUR_SCREEN;
     }
 
+    /** @param value What is on the data lines before the cartridge is read, below the program ROM. */
+    public final void setOpenBus(byte value) {
+        openBus = value;
+    }
+
+    /** @return What the CPU reads where the cartridge does not answer. */
+    protected final byte openBus() {
+        return openBus;
+    }
+
     /**
      * @return The sound made by the cartridge in this CPU cycle, on the scale of the console's own mixer. A full
      * volume pulse channel of the console is about 0.15.
@@ -304,6 +316,7 @@ public abstract class Mapper {
      */
     public void sync(StateStream state) {
         mirroringMode = state.sync(mirroringMode, MirroringMode.values());
+        openBus = (byte) state.sync(openBus);
         if (prgRamData != null) {
             state.sync(prgRamData);
         }
