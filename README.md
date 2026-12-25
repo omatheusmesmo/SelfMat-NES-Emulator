@@ -28,7 +28,7 @@ A **Nintendo Entertainment System emulator** written in Java, with an interface 
 - **Famicom Disk System**, with its sound channel and games that save on the disk.
 - **Online play** for two, by address.
 - **Debugger** with breakpoints, steps, registers and memory next to the picture.
-- **Accurate where it matters**: checked against the `nestest` log and public test ROMs for the processor, the picture and the sound.
+- **Accurate**: passes the 147 tests of [AccuracyCoin](https://github.com/100thCoin/AccuracyCoin), which compare an emulator with a real console cycle by cycle, and is checked against public test ROMs for the processor, the picture and the sound.
 
 No games are included. Use dumps of cartridges that you own, or the many homebrew games that their authors give away, like the ones in these pictures.
 

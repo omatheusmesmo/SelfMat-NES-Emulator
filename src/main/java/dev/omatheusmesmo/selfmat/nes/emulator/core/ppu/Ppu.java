@@ -23,10 +23,24 @@ public class Ppu {
     public static final int SCREEN_HEIGHT = 240;
 
     /** Where the third read of the same nametable address reveals a new scanline to the MMC5. */
+    /** The shifters move once more between loading a tile and showing the one before. */
+    private static final int FIRST_PIXEL_BIT = 16;
     private static final int SCANLINE_DETECTION_DOT = 4;
+
+    private static final int LATE_MASK = 1;
+    private static final int LATE_ADDRESS = 1 << 1;
+    private static final int LATE_DATA_LATCH = 1 << 2;
+    private static final int LATE_DATA_READ = 1 << 3;
+    private static final int LATE_DATA_WRITE = 1 << 4;
+    private static final int SCHEDULE_BITS = 5;
+
     private static final int SPRITE_FETCH_DOT = SpriteUnit.FETCH_START_DOT;
     /** How long a write to the mask takes to reach the logic that turns rendering on and off. */
     private static final int MASK_DELAY = 3;
+    private static final int ADDRESS_DELAY = 3;
+    private static final int DATA_LATCH_DELAY = 3;
+    private static final int DATA_READ_DELAY = 5;
+    private static final int DATA_WRITE_DELAY = 4;
     /** Here a write to the mask is seen sooner than by the rest of the rendering logic. */
     private static final int ODD_FRAME_DECISION_DOT = 338;
     /**
@@ -78,7 +92,8 @@ public class Ppu {
     private int control;
     private int mask;
     private int writtenMask;
-    private int dotsToMask;
+    /** What the registers have started and is not done yet: some bits for each of the next dots, one for each {@code LATE}. */
+    private int schedule;
     /** Whether rendering is on and this is a scanline that uses it. */
     private boolean rendering;
     private int status;
@@ -88,6 +103,8 @@ public class Ppu {
     private boolean skipLastDot;
     /** Whether the last dot before this picture was skipped. */
     private boolean startedEarly;
+
+    private int writtenData;
 
     /** Current VRAM address, which doubles as the scroll position while rendering ("v" in the literature). */
     private int vramAddress;
@@ -125,9 +142,11 @@ public class Ppu {
      * the next frame as needed.
      */
     public void clock() {
-        if (dotsToMask > 0 && --dotsToMask == 0) {
-            mask = writtenMask;
-            updateRendering();
+        int due = 0;
+        if (schedule != 0) {
+            schedule >>>= SCHEDULE_BITS;
+            due = schedule & (1 << SCHEDULE_BITS) - 1;
+            applyRegisters(due);
         }
         if (scanline < SCREEN_HEIGHT) {
             renderingScanline();
@@ -154,7 +173,55 @@ public class Ppu {
             }
             vblankSuppressed = false;
         }
+        if (due != 0) {
+            accessData(due);
+        }
         advance();
+    }
+
+    private void schedule(int work, int dots) {
+        schedule |= work << dots * SCHEDULE_BITS;
+    }
+
+    private void applyRegisters(int due) {
+        if (isSet(due, LATE_MASK)) {
+            mask = writtenMask;
+            updateRendering();
+        }
+        if (isSet(due, LATE_ADDRESS)) {
+            vramAddress = pendingAddress;
+            bus.announce(vramAddress, totalDots);
+        }
+    }
+
+    /**
+     * Moves the accesses of the data register, which take their own time to begin and do not wait for the ones of the
+     * picture. While rendering, the picture decides the address, and the CPU gets whatever is on the lines.
+     */
+    private void accessData(int due) {
+        if (isSet(due, LATE_DATA_LATCH) && !rendering) {
+            bus.latch(vramAddress, totalDots);
+        }
+        if (isSet(due, LATE_DATA_READ)) {
+            if (!rendering) {
+                readBuffer = bus.fetch(isPalette(vramAddress) ? vramAddress - 0x1000 : vramAddress);
+            } else {
+                readBuffer = dot % 2 == 0 ? bus.data() : bus.fetchWithOpenLatch(pictureAddress());
+            }
+            incrementVramAddress();
+        }
+        if (isSet(due, LATE_DATA_WRITE)) {
+            if (isPalette(vramAddress)) {
+                bus.write(vramAddress, writtenData);
+            } else {
+                bus.store(rendering ? pictureAddress() : vramAddress, writtenData);
+            }
+            incrementVramAddress();
+        }
+    }
+
+    private static boolean isPalette(int address) {
+        return (address & 0x3F00) == 0x3F00;
     }
 
     private void updateRendering() {
@@ -173,7 +240,7 @@ public class Ppu {
         control = 0;
         mask = 0;
         writtenMask = 0;
-        dotsToMask = 0;
+        schedule = 0;
         rendering = false;
         status = 0;
         readBuffer = 0;
@@ -222,7 +289,7 @@ public class Ppu {
             }
             case 1 -> {
                 writtenMask = value;
-                dotsToMask = MASK_DELAY;
+                schedule(LATE_MASK, MASK_DELAY);
             }
             case 3 -> sprites.setAddress(value);
             case 4 -> {
@@ -235,8 +302,9 @@ public class Ppu {
             case 5 -> writeScroll(value);
             case 6 -> writeAddress(value);
             case 7 -> {
-                bus.write(vramAddress, value);
-                incrementVramAddress();
+                writtenData = value;
+                schedule(LATE_DATA_LATCH, DATA_LATCH_DELAY);
+                schedule(LATE_DATA_WRITE, DATA_WRITE_DELAY);
             }
             default -> { }
         }
@@ -320,10 +388,10 @@ public class Ppu {
         if (!rendering) {
             return;
         }
-        if ((dot >= 2 && dot <= 257) || (dot >= 322 && dot <= 337)) {
+        if (dot <= 257 ? dot >= 2 : dot >= 322 && dot <= 337) {
             shiftBackground();
         }
-        if ((dot >= 1 && dot <= 256) || (dot >= 321 && dot <= 336)) {
+        if (dot <= 256 ? dot >= 1 : dot >= 321) {
             fetchBackground();
         }
         switch (dot) {
@@ -334,29 +402,23 @@ public class Ppu {
             }
             case 256 -> incrementY();
             case SPRITE_FETCH_DOT -> {
-                loadShifters();
-                copyPendingBits(HORIZONTAL_BITS);
                 bus.enter(PpuPhase.SPRITE_FETCHES);
             }
-            case 337 -> loadShifters();
             default -> { }
         }
-        if (scanline == preRenderScanline && dot >= 280 && dot <= 304) {
+        renderSprites();
+        if (dot == SPRITE_FETCH_DOT) {
+            copyPendingBits(HORIZONTAL_BITS);
+        } else if (scanline == preRenderScanline && dot >= 280 && dot <= 304) {
             copyPendingBits(VERTICAL_BITS);
         }
-        renderSprites();
-    }
-
-    private int fetch(int address) {
-        bus.announce(address, totalDots);
-        return bus.read(address);
     }
 
     private void renderSprites() {
         int height = isSet(control, CONTROL_TALL_SPRITES) ? 16 : 8;
         if (dot >= SPRITE_FETCH_DOT && dot <= SpriteUnit.FETCH_END_DOT) {
-            sprites.fetch(dot, scanline, height, isSet(control, CONTROL_SPRITE_TABLE) ? 0x1000 : 0, bus);
-            announceSpriteFetches();
+            fetchUnusedTiles((dot - SPRITE_FETCH_DOT) % 8);
+            sprites.fetch(dot, scanline, height, isSet(control, CONTROL_SPRITE_TABLE) ? 0x1000 : 0, bus, totalDots);
             if (dot == SpriteUnit.FETCH_END_DOT) {
                 bus.enter(PpuPhase.BACKGROUND_FETCHES);
             }
@@ -369,42 +431,65 @@ public class Ppu {
         }
     }
 
-    /**
-     * Each of the eight sprite slots takes eight dots: two unused nametable fetches and then its pattern.
-     */
-    private void announceSpriteFetches() {
-        int position = (dot - SPRITE_FETCH_DOT) % 8;
-        if (position == 1) {
-            bus.announce(0x2000, totalDots);
-        } else if (position == 4) {
-            bus.announce(sprites.fetchedAddress(), totalDots);
+    /** The first half of the eight dots of each sprite is like the one of a tile, but nobody looks at what it reads. */
+    private void fetchUnusedTiles(int position) {
+        if (position == 0 || position == 2) {
+            bus.latch(nametableAddress(), totalDots);
+        } else if (position == 1 || position == 3) {
+            bus.fetch(nametableAddress());
         }
     }
 
     private void fetchBackground() {
-        switch ((dot - 1) % 8) {
-            case 0 -> {
-                if (dot != 1 && dot != 321) {
-                    loadShifters();
-                }
-                nextTile = fetch(0x2000 | (vramAddress & 0x0FFF));
-            }
-            case 2 -> nextPalette = fetchPaletteNumber();
-            case 4 -> nextPatternLow = fetch(backgroundPatternAddress());
-            case 6 -> nextPatternHigh = fetch(backgroundPatternAddress() + 8);
-            case 7 -> incrementCoarseX();
-            default -> { }
+        if (dot > 336) {
+            fetchUnusedTiles(dot - 337);
+            return;
         }
+        switch ((dot - 1) % 8) {
+            case 0 -> bus.latch(nametableAddress(), totalDots);
+            case 1 -> nextTile = bus.fetch(nametableAddress());
+            case 2 -> bus.latch(attributeAddress(), totalDots);
+            case 3 -> {
+                int quadrantShift = (vramAddress >> 4) & 0b100 | vramAddress & 0b010;
+                nextPalette = (bus.fetch(attributeAddress()) >> quadrantShift) & 0b11;
+            }
+            case 4 -> bus.latch(backgroundPatternAddress(), totalDots);
+            case 5 -> nextPatternLow = bus.fetch(backgroundPatternAddress());
+            case 6 -> bus.latch(backgroundPatternAddress() + 8, totalDots);
+            default -> {
+                nextPatternHigh = bus.fetch(backgroundPatternAddress() + 8);
+                loadShifters();
+                incrementCoarseX();
+            }
+        }
+    }
+
+    /** @return What the picture puts on the address lines in this dot, for the accesses of the CPU that get in the way. */
+    private int pictureAddress() {
+        if (dot > 336) {
+            return nametableAddress();
+        }
+        int position = (dot + 7) % 8;
+        if (dot >= SPRITE_FETCH_DOT && dot <= SpriteUnit.FETCH_END_DOT) {
+            return position < 4 ? nametableAddress() : sprites.fetchedAddress() + (position < 6 ? 0 : 8);
+        }
+        return switch (position / 2) {
+            case 0 -> nametableAddress();
+            case 1 -> attributeAddress();
+            case 2 -> backgroundPatternAddress();
+            default -> backgroundPatternAddress() + 8;
+        };
+    }
+
+    private int nametableAddress() {
+        return 0x2000 | vramAddress & 0x0FFF;
     }
 
     /**
      * An attribute byte holds the palette numbers of a 4x4 tile area, two bits for each 2x2 quadrant.
      */
-    private int fetchPaletteNumber() {
-        int address = 0x23C0 | (vramAddress & (NAMETABLE_X | NAMETABLE_Y))
-                | (vramAddress >> 4) & 0x38 | (vramAddress >> 2) & 0x07;
-        int quadrantShift = (vramAddress >> 4) & 0b100 | vramAddress & 0b010;
-        return (bus.read(address) >> quadrantShift) & 0b11;
+    private int attributeAddress() {
+        return 0x23C0 | vramAddress & (NAMETABLE_X | NAMETABLE_Y) | (vramAddress >> 4) & 0x38 | (vramAddress >> 2) & 0x07;
     }
 
     private int backgroundPatternAddress() {
@@ -413,17 +498,21 @@ public class Ppu {
     }
 
     private void loadShifters() {
-        patternShiftLow = (patternShiftLow & 0xFF00) | nextPatternLow;
-        patternShiftHigh = (patternShiftHigh & 0xFF00) | nextPatternHigh;
-        paletteShiftLow = (paletteShiftLow & 0xFF00) | ((nextPalette & 0b01) != 0 ? 0xFF : 0);
-        paletteShiftHigh = (paletteShiftHigh & 0xFF00) | ((nextPalette & 0b10) != 0 ? 0xFF : 0);
+        patternShiftLow = (patternShiftLow & ~0xFF) | nextPatternLow;
+        patternShiftHigh = (patternShiftHigh & ~0xFF) | nextPatternHigh;
+        paletteShiftLow = (paletteShiftLow & ~0xFF) | ((nextPalette & 0b01) != 0 ? 0xFF : 0);
+        paletteShiftHigh = (paletteShiftHigh & ~0xFF) | ((nextPalette & 0b10) != 0 ? 0xFF : 0);
     }
 
+    /**
+     * New tiles are loaded over what enters from the right, so it is only seen when a game turns rendering off at the
+     * right moment: color 2 of the last palette.
+     */
     private void shiftBackground() {
         patternShiftLow <<= 1;
-        patternShiftHigh <<= 1;
-        paletteShiftLow <<= 1;
-        paletteShiftHigh <<= 1;
+        patternShiftHigh = patternShiftHigh << 1 | 1;
+        paletteShiftLow = paletteShiftLow << 1 | paletteShiftLow & 1;
+        paletteShiftHigh = paletteShiftHigh << 1 | paletteShiftHigh & 1;
     }
 
     private void outputPixel(int x) {
@@ -437,7 +526,11 @@ public class Ppu {
         }
 
         boolean spriteWins = spriteOpaque && !(backgroundOpaque && isSet(sprite, SpriteUnit.BEHIND_BACKGROUND));
-        int color = bus.readPalette(spriteWins ? sprite & SpriteUnit.PALETTE_INDEX : background);
+        int entry = spriteWins ? sprite & SpriteUnit.PALETTE_INDEX : background;
+        if (!rendering && isPalette(vramAddress)) {
+            entry = vramAddress;
+        }
+        int color = bus.readPalette(entry);
         if (isSet(writtenMask, MASK_GRAYSCALE)) {
             color &= 0x30;
         }
@@ -448,7 +541,7 @@ public class Ppu {
         if (!isSet(mask, MASK_BACKGROUND) || (x < 8 && !isSet(mask, MASK_BACKGROUND_LEFT))) {
             return 0;
         }
-        int bit = 15 - fineX;
+        int bit = FIRST_PIXEL_BIT - fineX;
         int color = ((patternShiftLow >> bit) & 1) | ((patternShiftHigh >> bit) & 1) << 1;
         if (color == 0) {
             return 0;
@@ -512,8 +605,7 @@ public class Ppu {
     private void writeAddress(int value) {
         if (secondWrite) {
             pendingAddress = (pendingAddress & 0x7F00) | value;
-            vramAddress = pendingAddress;
-            bus.announce(vramAddress, totalDots);
+            schedule(LATE_ADDRESS, ADDRESS_DELAY);
         } else {
             pendingAddress = (pendingAddress & 0x00FF) | (value & 0x3F) << 8;
         }
@@ -525,17 +617,22 @@ public class Ppu {
      * skip the buffer, which is filled with the nametable byte that lies under the palette addresses.
      */
     private void readData() {
-        boolean palette = (vramAddress & 0x3F00) == 0x3F00;
-        if (palette) {
+        if (isPalette(vramAddress)) {
             latch.drive(bus.read(vramAddress) & (isSet(writtenMask, MASK_GRAYSCALE) ? 0x30 : COLOR_BITS), COLOR_BITS, totalDots);
         } else {
             latch.drive(readBuffer, 0xFF, totalDots);
         }
-        readBuffer = bus.read(palette ? vramAddress - 0x1000 : vramAddress);
-        incrementVramAddress();
+        schedule(LATE_DATA_LATCH, DATA_LATCH_DELAY);
+        schedule(LATE_DATA_READ, DATA_READ_DELAY);
     }
 
+    /** While rendering, the address moves in both directions, as it does between tiles and between lines. */
     private void incrementVramAddress() {
+        if (rendering) {
+            incrementCoarseX();
+            incrementY();
+            return;
+        }
         vramAddress = (vramAddress + (isSet(control, CONTROL_VERTICAL_INCREMENT) ? 32 : 1)) & 0x7FFF;
         bus.announce(vramAddress, totalDots);
     }
@@ -550,7 +647,8 @@ public class Ppu {
         control = state.sync(control);
         mask = state.sync(mask);
         writtenMask = state.sync(writtenMask);
-        dotsToMask = state.sync(dotsToMask);
+        schedule = state.sync(schedule);
+        writtenData = state.sync(writtenData);
         rendering = state.sync(rendering);
         status = state.sync(status);
         readBuffer = state.sync(readBuffer);

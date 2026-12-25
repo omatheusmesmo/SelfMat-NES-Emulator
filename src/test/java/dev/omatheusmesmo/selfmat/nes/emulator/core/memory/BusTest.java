@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class BusTest {
 
     private Bus bus;
+    private Ppu ppu;
     private MockCartridge mockCartridge;
 
     // Manual mock for ICartridge to avoid Mockito issues with records
@@ -118,11 +119,15 @@ class BusTest {
     @Test
     @DisplayName("Should reach the PPU registers through any mirror in $2000-$3FFF")
     void shouldRoutePpuRegistersWithMirroring() {
+        ppu = new Ppu(new PpuBus(mockCartridge));
+        bus = new Bus(mockCartridge, ppu, new Controller(), new Controller());
         writeVramAddress(0x2005, 0x2006);
         bus.write(0x2007, (byte) 0x56);
+        letPpuRun();
 
         writeVramAddress(0x2005, 0x3FFE);
         bus.read(0x3FFF);
+        letPpuRun();
 
         assertEquals((byte) 0x56, bus.read(0x200F));
     }
@@ -130,6 +135,13 @@ class BusTest {
     private void writeVramAddress(int vramAddress, int register) {
         bus.write(register, (byte) (vramAddress >> 8));
         bus.write(register, (byte) vramAddress);
+        letPpuRun();
+    }
+
+    private void letPpuRun() {
+        for (int i = 0; i < 6; i++) {
+            ppu.clock();
+        }
     }
 
     // --- APU/IO Registers Tests ---

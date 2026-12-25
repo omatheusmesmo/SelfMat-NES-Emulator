@@ -1,7 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.Nes;
-import dev.omatheusmesmo.selfmat.nes.emulator.core.memory.Bus;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.ScreenText;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.RomLoader;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
@@ -70,10 +70,10 @@ class HolyMapperelTest {
                 nes.runFrame();
             }
             byte[] moment = nes.saveState();
-            Matcher result = RESULT.matcher(readRow(nes.bus(), RESULT_ROW));
+            Matcher result = RESULT.matcher(readRow(nes, RESULT_ROW));
             if (result.matches()) {
                 assertEquals("0000", result.group(1));
-                int detected = Integer.parseInt(readRow(nes.bus(), MAPPER_ROW).strip().substring(0, 3));
+                int detected = Integer.parseInt(readRow(nes, MAPPER_ROW).strip().substring(0, 3));
                 assertTrue(detected == mapper || detected == GXROM, "detected as mapper " + detected);
                 return;
             }
@@ -82,17 +82,8 @@ class HolyMapperelTest {
         throw new AssertionError("No result after " + MAX_FRAMES + " frames");
     }
 
-    /** The tile numbers of digits are their ASCII codes. The other letters are drawn and have no fixed tiles. */
-    private static String readRow(Bus bus, int row) {
-        int address = 0x2000 + row * COLUMNS;
-        bus.read(0x2002);
-        bus.write(0x2006, (byte) (address >> 8));
-        bus.write(0x2006, (byte) address);
-        bus.read(0x2007);
-        StringBuilder text = new StringBuilder();
-        for (int column = 0; column < COLUMNS; column++) {
-            text.append((char) (bus.read(0x2007) & 0xFF));
-        }
-        return text.toString();
+    /** The digits are in their ASCII codes. The other letters are drawn and have no fixed tiles. */
+    private static String readRow(Nes nes, int row) {
+        return ScreenText.read(nes, row, 0, COLUMNS);
     }
 }
