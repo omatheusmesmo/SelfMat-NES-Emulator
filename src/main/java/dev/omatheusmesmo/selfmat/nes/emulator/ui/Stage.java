@@ -23,7 +23,8 @@ final class Stage {
     private static final float DETAILS_HEIGHT = 132;
     private static final float FRAME = 14;
     private static final float GAME_MARGIN = 28;
-    private static final float MENU_WIDTH = 380;
+    private static final float MENU_WIDTH = 460;
+    private static final float MENU_SURROUNDINGS = 200;
     private static final float MENU_ROW_HEIGHT = 58;
     private static final float WORDMARK_PIXEL = 5;
     /** NES pixels are slightly wider than tall on a television: 8 by 7. */
@@ -34,6 +35,7 @@ final class Stage {
     private static final float BEAM_SECONDS = 7;
     private static final float BEAM_TRAIL = 150;
 
+    private static final double INSTANT = 1e9;
     private static final double MOVE_SPEED = 16;
     private static final double SCREEN_SPEED = 9;
     private static final double LIGHT_SPEED = 3.5;
@@ -46,7 +48,9 @@ final class Stage {
     private double time;
     private float selectionRow;
     private float scroll;
+    private Menu shownMenu;
     private float menuRow;
+    private float menuScroll;
     private float gameShare;
     private float pauseShare;
     private float pictureShare;
@@ -62,7 +66,7 @@ final class Stage {
     void draw(App app, double seconds) {
         time += seconds;
         canvas.begin(Theme.GROUND);
-        layout();
+        layout(app.menu());
         updatePicture(app, seconds);
         animate(app, seconds);
 
@@ -78,7 +82,7 @@ final class Stage {
             drawFooter(libraryAlpha);
         }
         drawScreen(app, screen);
-        if (pauseShare > 0.01f) {
+        if (pauseShare > 0.01f && shownMenu != null) {
             drawPauseMenu(app);
         }
         canvas.end();
@@ -93,16 +97,21 @@ final class Stage {
         return row < count ? OptionalInt.of(row) : OptionalInt.empty();
     }
 
-    Optional<PauseMenu> menuItemAt(float x, float y) {
-        int row = (int) Math.floor((y - menuTop) / MENU_ROW_HEIGHT);
-        boolean inside = x >= MARGIN && x <= MARGIN + MENU_WIDTH && row >= 0 && row < PauseMenu.values().length;
-        return inside ? Optional.of(PauseMenu.values()[row]) : Optional.empty();
+    /** @return The menu option at the given point of the last frame, out of the given number of options. */
+    OptionalInt menuItemAt(float x, float y, int count) {
+        int visible = Math.min(count, menuRows());
+        boolean inside = x >= MARGIN && x <= MARGIN + MENU_WIDTH && y >= menuTop && y < menuTop + visible * MENU_ROW_HEIGHT;
+        int row = (int) ((y - menuTop) / MENU_ROW_HEIGHT + menuScroll);
+        return inside && row < count ? OptionalInt.of(row) : OptionalInt.empty();
     }
 
-    private void layout() {
+    private void layout(Menu menu) {
         listWidth = (canvas.width() - 2 * MARGIN) * LIST_SHARE;
         listBottom = canvas.height() - FOOTER_HEIGHT - 12;
-        menuTop = canvas.height() / 2 - PauseMenu.values().length * MENU_ROW_HEIGHT / 2 + 30;
+        if (menu != null) {
+            int visible = Math.min(menu.options().size(), menuRows());
+            menuTop = canvas.height() / 2 - visible * MENU_ROW_HEIGHT / 2 + 30;
+        }
     }
 
     private void updatePicture(App app, double seconds) {
@@ -127,15 +136,30 @@ final class Stage {
     private void animate(App app, double seconds) {
         int selected = app.library().selectedIndex();
         selectionRow = approach(selectionRow, selected, MOVE_SPEED, seconds);
-        scroll = approach(scroll, scrollTarget(selected, app.library().entries().size()), MOVE_SPEED, seconds);
-        menuRow = approach(menuRow, app.menu().ordinal(), MOVE_SPEED, seconds);
+        scroll = approach(scroll, scrollTarget(selected, app.library().entries().size(), visibleRows()), MOVE_SPEED, seconds);
+        animateMenu(app.menu(), seconds);
         gameShare = approach(gameShare, app.mode() == App.Mode.LIBRARY ? 0 : 1, SCREEN_SPEED, seconds);
         pauseShare = approach(pauseShare, app.mode() == App.Mode.PAUSED ? 1 : 0, SCREEN_SPEED, seconds);
     }
 
+    /** The last menu stays while it fades out. */
+    private void animateMenu(Menu menu, double seconds) {
+        if (menu == null) {
+            return;
+        }
+        float target = scrollTarget(menu.selected(), menu.options().size(), menuRows());
+        double speed = menu == shownMenu ? MOVE_SPEED : INSTANT;
+        shownMenu = menu;
+        menuRow = approach(menuRow, menu.selected(), speed, seconds);
+        menuScroll = approach(menuScroll, target, speed, seconds);
+    }
+
+    private int menuRows() {
+        return Math.max(1, (int) ((canvas.height() - MENU_SURROUNDINGS) / MENU_ROW_HEIGHT));
+    }
+
     /** Keeps the selection in the middle of the list, except near its ends. */
-    private float scrollTarget(int selected, int count) {
-        int visible = visibleRows();
+    private static float scrollTarget(int selected, int count, int visible) {
         return Math.clamp(selected - visible / 2, 0, Math.max(0, count - visible));
     }
 
@@ -188,7 +212,7 @@ final class Stage {
         int last = Math.min(entries.size() - 1, first + visibleRows() + 2);
         for (int i = first; i <= last; i++) {
             float y = LIST_TOP + (i - scroll) * ROW_HEIGHT;
-            float rowAlpha = alpha * edgeFade(y);
+            float rowAlpha = alpha * edgeFade(y, LIST_TOP, visibleRows(), ROW_HEIGHT);
             if (rowAlpha > 0) {
                 drawRow(entries.get(i), x, y, 1 - Math.min(1, Math.abs(i - selectionRow)), rowAlpha);
             }
@@ -208,9 +232,9 @@ final class Stage {
     }
 
     /** Rows dissolve as they leave the list instead of being cut. */
-    private float edgeFade(float y) {
-        float below = (LIST_TOP + visibleRows() * ROW_HEIGHT - y - ROW_HEIGHT / 2) / (ROW_HEIGHT / 2);
-        float above = (y - LIST_TOP + ROW_HEIGHT / 2) / (ROW_HEIGHT / 2);
+    private static float edgeFade(float y, float top, int visibleRows, float rowHeight) {
+        float below = (top + visibleRows * rowHeight - y - rowHeight / 2) / (rowHeight / 2);
+        float above = (y - top + rowHeight / 2) / (rowHeight / 2);
         return Math.clamp(Math.min(below, above), 0, 1);
     }
 
@@ -322,24 +346,31 @@ final class Stage {
         float x = MARGIN + slide;
         canvas.rectangle(0, 0, canvas.width(), canvas.height(), Theme.GROUND, 0.45f * alpha);
         canvas.glow(0, canvas.height() / 2, canvas.width() * 0.75f, canvas.height() * 0.95f, Theme.GROUND, alpha);
-        canvas.text(Font.LABEL, "PAUSED", x + 22, menuTop - 104, Theme.MINT, alpha);
+        boolean main = shownMenu.heading() == null;
+        canvas.text(Font.LABEL, main ? "PAUSED" : shownMenu.heading(), x + 22, menuTop - 104, Theme.MINT, alpha);
         String title = app.session() == null ? "" : app.session().rom().title();
         canvas.text(Font.TITLE, canvas.fit(Font.TITLE, title, canvas.width() - 2 * MARGIN), x + 22, menuTop - 80, Theme.TEXT, alpha);
 
-        float barY = menuTop + menuRow * MENU_ROW_HEIGHT;
+        float barY = menuTop + (menuRow - menuScroll) * MENU_ROW_HEIGHT;
         canvas.glow(x + MENU_WIDTH / 2, barY + MENU_ROW_HEIGHT / 2, MENU_WIDTH * 0.65f, MENU_ROW_HEIGHT * 1.5f, Theme.CORAL, 0.22f * alpha);
         canvas.rounded(x, barY + 2, MENU_WIDTH, MENU_ROW_HEIGHT - 4, 14, Theme.CORAL, alpha);
-        for (PauseMenu option : PauseMenu.values()) {
-            float y = menuTop + option.ordinal() * MENU_ROW_HEIGHT;
-            float chosen = 1 - Math.min(1, Math.abs(option.ordinal() - menuRow));
-            canvas.text(Font.STRONG, option.label(), x + 22, y + (MENU_ROW_HEIGHT - canvas.lineHeight(Font.STRONG)) / 2,
-                    mix(Theme.TEXT, Theme.GROUND, chosen), alpha);
-            if (option == PauseMenu.CRT) {
-                String state = canvas.supportsCrt() ? app.crt() ? "On" : "Off" : "Unavailable";
-                canvas.text(Font.LABEL, state, x + MENU_WIDTH - 22 - canvas.textWidth(Font.LABEL, state),
-                        y + (MENU_ROW_HEIGHT - canvas.lineHeight(Font.LABEL)) / 2, mix(Theme.DIM, Theme.GROUND, chosen), alpha);
+        for (int i = 0; i < shownMenu.options().size(); i++) {
+            float y = menuTop + (i - menuScroll) * MENU_ROW_HEIGHT;
+            float optionAlpha = alpha * edgeFade(y, menuTop, menuRows(), MENU_ROW_HEIGHT);
+            if (optionAlpha > 0) {
+                drawOption(shownMenu.options().get(i), x, y, 1 - Math.min(1, Math.abs(i - menuRow)), optionAlpha);
             }
         }
+    }
+
+    private void drawOption(Menu.Option option, float x, float y, float chosen, float alpha) {
+        String state = canvas.fit(Font.LABEL, option.state().get(), MENU_WIDTH / 2);
+        float stateWidth = canvas.textWidth(Font.LABEL, state);
+        String label = canvas.fit(Font.STRONG, option.label(), MENU_WIDTH - stateWidth - 60);
+        canvas.text(Font.STRONG, label, x + 22, y + (MENU_ROW_HEIGHT - canvas.lineHeight(Font.STRONG)) / 2,
+                mix(Theme.TEXT, Theme.GROUND, chosen), alpha);
+        canvas.text(Font.LABEL, state, x + MENU_WIDTH - 22 - stateWidth,
+                y + (MENU_ROW_HEIGHT - canvas.lineHeight(Font.LABEL)) / 2, mix(Theme.DIM, Theme.GROUND, chosen), alpha);
     }
 
     private Box previewBox() {

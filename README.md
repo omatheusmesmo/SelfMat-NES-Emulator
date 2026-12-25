@@ -42,6 +42,8 @@ Games with a battery keep their progress in a `.sav` file next to the ROM. It ho
 
 The first gamepad to connect belongs to player 1 and the next one to player 2, and both can come and go while a game runs. If one is unplugged the game pauses. Controllers that SDL does not recognize get a generic layout.
 
+Every button can be changed for each player under *Controls* in the pause menu.
+
 | Keyboard | Anywhere |
 |---|---|
 | C | CRT effect on or off |

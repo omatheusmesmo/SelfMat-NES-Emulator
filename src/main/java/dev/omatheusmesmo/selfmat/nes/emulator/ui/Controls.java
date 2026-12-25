@@ -9,9 +9,14 @@ import java.util.Optional;
  */
 final class Controls {
 
+    private static final int MENU_KEY = 0x29;
+    private static final int FULLSCREEN_KEY = 0x44;
+
     private static final Map<Integer, Command> KEY_COMMANDS = Map.ofEntries(
             Map.entry(0x52, Command.UP),
             Map.entry(0x51, Command.DOWN),
+            Map.entry(0x50, Command.LEFT),
+            Map.entry(0x4F, Command.RIGHT),
             Map.entry(0x4B, Command.PAGE_UP),
             Map.entry(0x4E, Command.PAGE_DOWN),
             Map.entry(0x4A, Command.FIRST),
@@ -22,20 +27,24 @@ final class Controls {
             Map.entry(0x12, Command.CHOOSE_FOLDER));
 
     private static final Map<Integer, Command> GLOBAL_KEY_COMMANDS = Map.of(
-            0x29, Command.MENU,
-            0x44, Command.FULLSCREEN,
+            MENU_KEY, Command.MENU,
+            FULLSCREEN_KEY, Command.FULLSCREEN,
             0x06, Command.TOGGLE_CRT);
 
-    private static final Map<Integer, Command> PAD_COMMANDS = Map.of(
-            PadCode.SOUTH, Command.CONFIRM,
-            PadCode.EAST, Command.CONFIRM,
-            PadCode.START, Command.CONFIRM,
-            PadCode.UP, Command.UP,
-            PadCode.DOWN, Command.DOWN,
-            PadCode.LEFT_STICK_UP, Command.UP,
-            PadCode.LEFT_STICK_DOWN, Command.DOWN,
-            PadCode.LEFT_SHOULDER, Command.PAGE_UP,
-            PadCode.RIGHT_SHOULDER, Command.PAGE_DOWN);
+    private static final Map<Integer, Command> PAD_COMMANDS = Map.ofEntries(
+            Map.entry(PadCode.SOUTH, Command.CONFIRM),
+            Map.entry(PadCode.EAST, Command.CONFIRM),
+            Map.entry(PadCode.START, Command.CONFIRM),
+            Map.entry(PadCode.UP, Command.UP),
+            Map.entry(PadCode.DOWN, Command.DOWN),
+            Map.entry(PadCode.LEFT, Command.LEFT),
+            Map.entry(PadCode.RIGHT, Command.RIGHT),
+            Map.entry(PadCode.LEFT_STICK_UP, Command.UP),
+            Map.entry(PadCode.LEFT_STICK_DOWN, Command.DOWN),
+            Map.entry(PadCode.LEFT_STICK_LEFT, Command.LEFT),
+            Map.entry(PadCode.LEFT_STICK_RIGHT, Command.RIGHT),
+            Map.entry(PadCode.LEFT_SHOULDER, Command.PAGE_UP),
+            Map.entry(PadCode.RIGHT_SHOULDER, Command.PAGE_DOWN));
 
     /** The guide button, and the top one for gamepads whose guide button belongs to the system. */
     private static final Map<Integer, Command> GLOBAL_PAD_COMMANDS = Map.of(
@@ -43,6 +52,11 @@ final class Controls {
             PadCode.GUIDE, Command.MENU);
 
     private Controls() {
+    }
+
+    /** @return Whether the key always controls the interface, so it cannot play. */
+    static boolean isReservedKey(int scancode) {
+        return scancode == MENU_KEY || scancode == FULLSCREEN_KEY;
     }
 
     /**
