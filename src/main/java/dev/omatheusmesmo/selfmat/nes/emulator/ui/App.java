@@ -217,14 +217,14 @@ public final class App {
         return mode == Mode.PLAYING ? speed : Speed.NORMAL;
     }
 
-    boolean crt() {
-        return settings.crt();
+    Settings settings() {
+        return settings;
     }
 
     private void execute(Command command) {
         switch (command) {
             case FULLSCREEN -> window.toggleFullscreen();
-            case TOGGLE_CRT -> settings.setCrt(!settings.crt());
+            case NEXT_FILTER -> nextFilter();
             case MUTE -> toggleMute();
             case SCREENSHOT -> takeScreenshot();
             case SAVE_STATE -> saveState(slot);
@@ -236,6 +236,13 @@ public final class App {
                     executeInGame(command);
                 }
             }
+        }
+    }
+
+    private void nextFilter() {
+        if (window.canvas().supportsFilters()) {
+            settings.setFilter(settings.filter().move(1));
+            announce(settings.filter().label());
         }
     }
 

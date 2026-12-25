@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.VideoFilter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -10,8 +11,6 @@ import java.nio.file.Path;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SettingsTest {
 
@@ -24,13 +23,13 @@ class SettingsTest {
         Path file = directory.resolve("new/settings.properties");
         Path games = Files.createDirectory(directory.resolve("games"));
         Settings settings = new Settings(file);
-        assertTrue(settings.crt());
+        assertEquals(VideoFilter.CRT, settings.filter());
 
         settings.setFolder(games);
-        settings.setCrt(false);
+        settings.setFilter(VideoFilter.SMOOTH);
 
         assertEquals(Optional.of(games), new Settings(file).folder());
-        assertFalse(new Settings(file).crt());
+        assertEquals(VideoFilter.SMOOTH, new Settings(file).filter());
         Files.delete(games);
         assertEquals(Optional.empty(), new Settings(file).folder());
     }

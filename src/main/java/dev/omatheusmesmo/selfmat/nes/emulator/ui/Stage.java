@@ -29,8 +29,6 @@ final class Stage {
     private static final float MENU_SURROUNDINGS = 200;
     private static final float MENU_ROW_HEIGHT = 58;
     private static final float WORDMARK_PIXEL = 5;
-    /** NES pixels are slightly wider than tall on a television: 8 by 7. */
-    private static final float PICTURE_RATIO = (float) Ppu.SCREEN_WIDTH / Ppu.SCREEN_HEIGHT * 8 / 7;
 
     private static final float GRID_STEP = 20;
     private static final float GRID_DOT = 2;
@@ -60,6 +58,8 @@ final class Stage {
     private float pauseShare;
     private float pictureShare;
 
+    private float pictureRatio;
+    private boolean wholePixels;
     private float listWidth;
     private float listBottom;
     private float menuTop;
@@ -71,6 +71,8 @@ final class Stage {
     void draw(App app, double seconds) {
         time += seconds;
         canvas.begin(Theme.GROUND);
+        pictureRatio = app.settings().aspectRatio().value();
+        wholePixels = app.settings().wholePixels();
         layout(app.menu());
         updatePicture(app, seconds);
         animate(app, seconds);
@@ -294,7 +296,7 @@ final class Stage {
         x = drawHint("Up / Down", "choose", x, y, alpha);
         x = drawHint("Enter", "play", x, y, alpha);
         x = drawHint("O", "open folder", x, y, alpha);
-        x = drawHint("C", "CRT", x, y, alpha);
+        x = drawHint("C", "filter", x, y, alpha);
         drawHint("F11", "fullscreen", x, y, alpha);
         String signature = "by omatheusmesmo";
         canvas.text(Font.LABEL, signature, canvas.width() - MARGIN - canvas.textWidth(Font.LABEL, signature),
@@ -331,7 +333,7 @@ final class Stage {
         canvas.rounded(box.x, box.y, box.w, box.h, 14, 0x08060C, 1);
         if (app.session() != null) {
             float dimming = 1 - 0.5f * pauseShare;
-            canvas.picture(box.x, box.y, box.w, box.h, 14, app.crt() ? 1 : 0, pictureShare * dimming);
+            canvas.picture(box.x, box.y, box.w, box.h, 14, app.settings().filter(), pictureShare * dimming);
         }
         if (app.library().entries().isEmpty()) {
             float pixel = box.h / 24;
@@ -401,11 +403,11 @@ final class Stage {
     /** The picture of the selected option, which is the one on the canvas, in a frame beside the menu. */
     private void drawOptionPicture(App app, float alpha) {
         float left = MARGIN + MENU_WIDTH + COLUMN_GAP;
-        float width = Math.min(canvas.width() - MARGIN - left, (canvas.height() - MENU_SURROUNDINGS) * PICTURE_RATIO);
-        float height = width / PICTURE_RATIO;
+        float width = Math.min(canvas.width() - MARGIN - left, (canvas.height() - MENU_SURROUNDINGS) * pictureRatio);
+        float height = width / pictureRatio;
         float y = (canvas.height() - height) / 2;
         canvas.bordered(left - FRAME, y - FRAME, width + 2 * FRAME, height + 2 * FRAME, 26, 1.5f, Theme.LINE, Theme.PANEL, alpha);
-        canvas.picture(left, y, width, height, 14, app.crt() ? 1 : 0, alpha);
+        canvas.picture(left, y, width, height, 14, app.settings().filter(), alpha);
     }
 
     private void drawOption(Menu.Option option, float x, float y, float chosen, float alpha) {
@@ -434,13 +436,16 @@ final class Stage {
         float available = canvas.width() - MARGIN - FRAME - left;
         float top = 56 + FRAME;
         float maxHeight = canvas.height() - FOOTER_HEIGHT - DETAILS_HEIGHT - top - FRAME;
-        float width = Math.min(available, maxHeight * PICTURE_RATIO);
-        return new Box(left + (available - width) / 2, top, width, width / PICTURE_RATIO);
+        float width = Math.min(available, maxHeight * pictureRatio);
+        return new Box(left + (available - width) / 2, top, width, width / pictureRatio);
     }
 
     private Box gameBox() {
-        float height = Math.min(canvas.height() - 2 * GAME_MARGIN, (canvas.width() - 2 * GAME_MARGIN) / PICTURE_RATIO);
-        float width = height * PICTURE_RATIO;
+        float height = Math.min(canvas.height() - 2 * GAME_MARGIN, (canvas.width() - 2 * GAME_MARGIN) / pictureRatio);
+        if (wholePixels) {
+            height = canvas.wholeMultiple(height, Ppu.SCREEN_HEIGHT);
+        }
+        float width = height * pictureRatio;
         return new Box((canvas.width() - width) / 2, (canvas.height() - height) / 2, width, height);
     }
 
