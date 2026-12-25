@@ -4,6 +4,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static dev.omatheusmesmo.selfmat.nes.emulator.core.cpu.CpuConstants.CARRY_FLAG;
+import static dev.omatheusmesmo.selfmat.nes.emulator.core.cpu.CpuConstants.NEGATIVE_FLAG;
 import static dev.omatheusmesmo.selfmat.nes.emulator.core.cpu.CpuConstants.OVERFLOW_FLAG;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -94,5 +95,35 @@ class CpuUnofficialOpcodesTest {
 
         h.step();
         assertEquals(0x04, h.peek(0x040F));
+    }
+
+    @Test
+    @DisplayName("SHA and SHS store A AND X AND the high address byte plus one, and SHS moves the stack pointer too")
+    void shaAndShs() {
+        CpuHarness h = CpuHarness.program(0x9F, 0x00, 0x03, 0x93, 0x20, 0x9B, 0x20, 0x03).load(0x20, 0x10, 0x03);
+        h.cpu.accumulator = 0x3E;
+        h.cpu.indexX = 0x0D;
+        h.cpu.indexY = 1;
+
+        assertEquals(5, h.step());
+        assertEquals(0x04, h.peek(0x0301));
+        assertEquals(6, h.step());
+        assertEquals(0x04, h.peek(0x0311));
+        assertEquals(5, h.step());
+        assertEquals(0x04, h.peek(0x0321));
+        assertEquals(0x0C, h.cpu.stackPointer);
+    }
+
+    @Test
+    @DisplayName("ANE loads A with X AND the operand")
+    void ane() {
+        CpuHarness h = CpuHarness.program(0x8B, 0xF0);
+        h.cpu.accumulator = 0xFF;
+        h.cpu.indexX = 0x9C;
+
+        assertEquals(2, h.step());
+
+        assertEquals(0x90, h.cpu.accumulator);
+        assertTrue(h.cpu.isFlagSet(NEGATIVE_FLAG));
     }
 }

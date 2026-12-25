@@ -175,7 +175,7 @@ public final class Debugger {
 
     private static boolean writes(Mnemonic mnemonic) {
         return switch (mnemonic) {
-            case STA, STX, STY, SAX, SHX, SHY -> true;
+            case STA, STX, STY, SAX, SHA, SHS, SHX, SHY -> true;
             default -> changesMemory(mnemonic);
         };
     }
