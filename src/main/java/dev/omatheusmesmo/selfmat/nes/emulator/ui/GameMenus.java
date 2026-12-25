@@ -260,6 +260,8 @@ final class GameMenus {
         Menu menu = new Menu("CONTROLS");
         if (!app.session().isShared()) {
             addChoice(menu, "Second port", () -> app.session().hasZapper() ? "Light gun" : "Controller", steps -> app.changeSecondPort());
+            addChoice(menu, "Fast forward", () -> settings.fastForward().label(),
+                    steps -> settings.setFastForward(move(settings.fastForward(), steps)));
         }
         for (int player = 0; player < Bindings.PLAYERS; player++) {
             for (Bindings.Device device : Bindings.Device.values()) {

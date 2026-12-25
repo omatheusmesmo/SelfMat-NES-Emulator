@@ -58,6 +58,7 @@ public final class App {
     private final StringBuilder typed = new StringBuilder();
     private int slot = StateSlots.LAST_SESSION + 1;
     private Speed speed = Speed.NORMAL;
+    private boolean frozen;
     private String notice = "";
     private double noticeSeconds;
     private GameSession session;
@@ -200,7 +201,7 @@ public final class App {
                 session.hold(player, inputs.buttons(player), inputs.turboButtons(player));
             }
             speed = session.isShared() ? Speed.NORMAL : Controls.speed(inputs);
-            session.setSpeed(speed);
+            session.setSpeed(speed, settings.fastForward());
         }
     }
 
@@ -237,7 +238,12 @@ public final class App {
 
     /** @return How time goes by in the game on screen. */
     Speed speed() {
-        return mode == Mode.PLAYING ? speed : Speed.NORMAL;
+        return mode == Mode.PLAYING && !frozen ? speed : Speed.NORMAL;
+    }
+
+    /** @return Whether the game on screen is stopped without a menu, waiting to go on or to move one frame. */
+    boolean isFrozen() {
+        return mode == Mode.PLAYING && frozen;
     }
 
     Settings settings() {
@@ -380,6 +386,10 @@ public final class App {
                 resume();
             } else if (command == Command.MENU) {
                 pause();
+            } else if (mode == Mode.PLAYING && command == Command.FREEZE) {
+                setFrozen(!frozen);
+            } else if (mode == Mode.PLAYING && command == Command.NEXT_FRAME) {
+                advanceFrame();
             }
             return;
         }
@@ -391,6 +401,23 @@ public final class App {
             case RIGHT -> menu().adjust(1);
             case CONFIRM -> menu().choose();
             default -> { }
+        }
+    }
+
+    private void setFrozen(boolean stopped) {
+        if (isShared()) {
+            announce(ONLY_ALONE);
+            return;
+        }
+        frozen = stopped;
+        session.setPaused(stopped);
+    }
+
+    private void advanceFrame() {
+        if (frozen) {
+            session.advanceFrame();
+        } else {
+            setFrozen(true);
         }
     }
 
@@ -410,6 +437,7 @@ public final class App {
         menus.clear();
         capture = null;
         mode = Mode.PLAYING;
+        frozen = false;
         inputs.releaseAll();
         session.setPaused(false);
     }
@@ -682,6 +710,7 @@ public final class App {
                 session.setSound(settings.sound());
                 session.connectZapper(settings.zapper(rom.path()).orElse(rom.zapper()));
                 mode = Mode.PLAYING;
+                frozen = false;
                 menus.clear();
                 inputs.releaseAll();
                 window.setTitle(rom.title() + " - " + TITLE);

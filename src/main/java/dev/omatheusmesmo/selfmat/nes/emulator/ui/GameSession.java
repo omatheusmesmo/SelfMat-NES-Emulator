@@ -208,8 +208,14 @@ final class GameSession {
         nes.zapper().pullTrigger();
     }
 
-    void setSpeed(Speed speed) {
+    void setSpeed(Speed speed, FastForward fastForward) {
+        loop.setFastForward(fastForward);
         loop.setSpeed(speed);
+    }
+
+    /** Runs only one frame of the paused game. */
+    void advanceFrame() {
+        loop.advanceFrame();
     }
 
     void setPaused(boolean paused) {
@@ -432,8 +438,9 @@ final class GameSession {
             return;
         }
         if (loop.speed() == Speed.FAST) {
-            speedUp(pulseDifference, count, Speed.FAST_FACTOR);
-            count = speedUp(samples, count, Speed.FAST_FACTOR);
+            int factor = loop.fastForward().factor();
+            speedUp(pulseDifference, count, factor);
+            count = speedUp(samples, count, factor);
         }
         effects.process(samples, pulseDifference, count, stereo);
         speaker.play(stereo, count);

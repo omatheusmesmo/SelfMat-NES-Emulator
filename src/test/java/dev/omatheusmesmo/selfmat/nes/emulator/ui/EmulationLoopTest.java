@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -81,6 +82,23 @@ class EmulationLoopTest {
         assertTrue(elapsedMillis < 1800, "120 frames took " + elapsedMillis + " ms, and 2000 is the normal speed");
         List<Long> backwards = played.subList(played.lastIndexOf(Collections.max(played)), played.size());
         assertEquals(backwards.stream().distinct().sorted(Comparator.reverseOrder()).toList(), backwards);
+    }
+
+    @Test
+    @DisplayName("a paused game moves one frame each time it is asked to")
+    void advancesOneFrame() throws InterruptedException {
+        Semaphore frames = new Semaphore(0);
+        EmulationLoop loop = new EmulationLoop(nes, new Rewind(0), frame -> frames.release(), failure -> { });
+        loop.setPaused(true);
+        loop.start();
+
+        for (int frame = 1; frame <= 3; frame++) {
+            loop.advanceFrame();
+            assertTrue(frames.tryAcquire(5, TimeUnit.SECONDS));
+            assertFalse(frames.tryAcquire(60, TimeUnit.MILLISECONDS));
+            assertEquals(frame, loop.<Long>withConsole(console -> console.ppu().frameCount()));
+        }
+        loop.stop();
     }
 
     @Test

@@ -27,6 +27,7 @@ final class Settings {
     private static final String VOLUME = "sound.volume";
     private static final String MUTED = "sound.muted";
     private static final int MAX_VOLUME = 100;
+    private static final String FAST_FORWARD = "speed.fastforward";
     private static final String FILTER = "screen.filter";
     private static final String ASPECT_RATIO = "screen.aspect";
     private static final String MARGIN = "screen.margin";
@@ -60,6 +61,14 @@ final class Settings {
 
     void setFolder(Path folder) {
         set(FOLDER, folder.toString());
+    }
+
+    FastForward fastForward() {
+        return choice(FAST_FORWARD, FastForward.QUADRUPLE);
+    }
+
+    void setFastForward(FastForward speed) {
+        set(FAST_FORWARD, speed.name());
     }
 
     VideoFilter filter() {

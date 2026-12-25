@@ -20,7 +20,7 @@ A **Nintendo Entertainment System emulator** written in Java, with an interface 
 - **Two players** with keyboard or controllers that connect at any time, remapping and turbo.
 - **Save states** with pictures, a last session to continue from, and battery saves shared with other emulators.
 - **Light gun** games, aimed with the mouse.
-- **Rewind** and fast forward.
+- **Rewind**, fast forward at 2, 4 or 8 times the speed, and frame by frame.
 - **Cheats** in Game Genie and raw formats.
 - **Seven video filters**: televisions, arcade monitor, scanlines, handheld LCD, smooth upscaling and sharp pixels.
 - **Sound** in stereo, with tones, echo and a switch for each channel.
@@ -60,17 +60,19 @@ Games with a battery keep their progress in a `.sav` file next to the ROM. It ho
 | | | R1 / left button | Turbo A / B |
 | Enter / Backspace | Y / T | Start / Back | Start / Select |
 | R (hold) | | L2 | Rewind |
-| Tab (hold) | | R2 | Fast forward, 4 times the speed |
+| Tab (hold) | | R2 | Fast forward |
 | Esc | | Top or guide button | Pause menu |
 
 The first gamepad to connect belongs to player 1 and the next one to player 2, and both can come and go while a game runs. If one is unplugged the game pauses. Controllers that SDL does not recognize get a generic layout.
 
-Every button can be changed for each player, and turbo given to the keyboard, under *Controls* in the pause menu.
+Every button can be changed for each player, and turbo given to the keyboard, under *Controls* in the pause menu. The speed of fast forward (2, 4 or 8 times) is there too.
 
 Games for the Zapper need the light gun in the second port, which *Controls* swaps with the second controller and remembers for each game. The mouse aims and any of its buttons shoots.
 
 | Keyboard | Anywhere |
 |---|---|
+| P | Pause without a menu, and go on |
+| . | Pause, then move one frame each time |
 | F5 / F8 | Save / load state |
 | C | Next video filter |
 | M | Mute |
@@ -105,7 +107,7 @@ Two players on different computers can share a game. Both open the same ROM. One
 The game continues from where the first player was. The two consoles run on their own and only exchange buttons, so it needs very little from the network, but a slow connection makes the buttons take effect later. When a player opens the menu, the game waits.
 
 - Over the internet, the router of the player who waits must send TCP port 26502 to that computer, or both must be in the same virtual network.
-- Cheats, rewind, fast forward, loading states, the light gun and the debugger are off while the game is shared.
+- Cheats, rewind, fast forward, frame by frame, loading states, the light gun and the debugger are off while the game is shared.
 - The player who joins plays with the saved game of the other one, so nothing is written to their own `.sav` file. That stays so if they go on alone afterwards, until they open the game again.
 - The connection is neither encrypted nor protected by a password. Play with people you know.
 

@@ -27,9 +27,11 @@ class SettingsTest {
 
         settings.setFolder(games);
         settings.setFilter(VideoFilter.SMOOTH);
+        settings.setFastForward(FastForward.OCTUPLE);
 
         assertEquals(Optional.of(games), new Settings(file).folder());
         assertEquals(VideoFilter.SMOOTH, new Settings(file).filter());
+        assertEquals(FastForward.OCTUPLE, new Settings(file).fastForward());
         Files.delete(games);
         assertEquals(Optional.empty(), new Settings(file).folder());
     }

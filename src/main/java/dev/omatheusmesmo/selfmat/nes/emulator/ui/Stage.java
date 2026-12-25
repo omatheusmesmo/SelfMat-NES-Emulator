@@ -32,6 +32,7 @@ final class Stage {
     private static final float MENU_SURROUNDINGS = 200;
     private static final float MENU_ROW_HEIGHT = 58;
     private static final float WORDMARK_PIXEL = 5;
+    private static final String FROZEN = "Paused: P goes on, . moves one frame";
 
     private static final float GRID_STEP = 20;
     private static final float GRID_DOT = 2;
@@ -183,8 +184,8 @@ final class Stage {
         gameShare = approach(gameShare, app.mode() == App.Mode.LIBRARY ? 0 : 1, SCREEN_SPEED, seconds);
         String notice = switch (app.speed()) {
             case REWIND -> "Rewinding";
-            case FAST -> "Speed " + Speed.FAST_FACTOR + "x";
-            case NORMAL -> app.isNoticeVisible() ? app.notice() : "";
+            case FAST -> "Speed " + app.settings().fastForward().label();
+            case NORMAL -> app.isNoticeVisible() ? app.notice() : app.isFrozen() ? FROZEN : "";
         };
         if (!notice.isEmpty()) {
             shownNotice = notice;
