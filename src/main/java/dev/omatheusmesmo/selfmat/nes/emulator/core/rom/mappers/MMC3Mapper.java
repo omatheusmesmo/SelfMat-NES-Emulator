@@ -197,6 +197,14 @@ public class MMC3Mapper extends Mapper {
         }
     }
 
+    /**
+     * @param window One of the eight 1 KB windows of the pattern tables.
+     * @return The bank number selected for it, with all the bits that the game wrote.
+     */
+    protected final int chrBank(int window) {
+        return chrBankOffsets[window] / 0x0400;
+    }
+
     @Override
     public byte ppuRead(int address) {
         address &= PPU_CHR_END;

@@ -65,18 +65,10 @@ public final class PpuBus {
     }
 
     /**
-     * Maps a nametable address to VRAM. The mode is asked on every access because mappers change it at runtime.
+     * Maps a nametable address to VRAM. The cartridge is asked on every access because it can change the mapping at any time.
      */
     private int vramIndex(int address) {
-        int table = (address >> 10) & 0b11;
-        int bank = switch (mapper.getMirroringMode()) {
-            case HORIZONTAL -> table >> 1;
-            case VERTICAL -> table & 1;
-            case SINGLE_SCREEN_LOWER -> 0;
-            case SINGLE_SCREEN_UPPER -> 1;
-            case FOUR_SCREEN -> table;
-        };
-        return bank * NAMETABLE_SIZE + (address & (NAMETABLE_SIZE - 1));
+        return mapper.nametableBank((address >> 10) & 0b11) * NAMETABLE_SIZE + (address & (NAMETABLE_SIZE - 1));
     }
 
     /**

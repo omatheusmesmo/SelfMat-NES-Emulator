@@ -146,6 +146,21 @@ public abstract class Mapper {
     }
 
     /**
+     * Chooses which 1 KB bank of the console's VRAM answers for one of the four nametables.
+     * @param table The nametable, from 0 to 3.
+     * @return The VRAM bank. Only four-screen cartridges have banks 2 and 3.
+     */
+    public int nametableBank(int table) {
+        return switch (mirroringMode) {
+            case HORIZONTAL -> table >> 1;
+            case VERTICAL -> table & 1;
+            case SINGLE_SCREEN_LOWER -> 0;
+            case SINGLE_SCREEN_UPPER -> 1;
+            case FOUR_SCREEN -> table;
+        };
+    }
+
+    /**
      * Sets the mirroring mode. Called by concrete mapper implementations (e.g., MMC1, MMC3).
      * Ignored on four-screen cartridges, whose extra VRAM is hardwired.
      * @param mode The new mirroring mode to set.
