@@ -8,7 +8,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import java.nio.file.Paths;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -30,7 +34,7 @@ class EmulationLoopTest {
     @DisplayName("frames are delivered no faster than the NTSC rate, and none after stop")
     void deliversFramesAtConsoleSpeed() throws InterruptedException {
         CountDownLatch frames = new CountDownLatch(13);
-        EmulationLoop loop = new EmulationLoop(nes, frame -> frames.countDown(), failure -> { });
+        EmulationLoop loop = new EmulationLoop(nes, new Rewind(0), frame -> frames.countDown(), failure -> { });
 
         long start = System.nanoTime();
         loop.start();
@@ -45,10 +49,42 @@ class EmulationLoopTest {
     }
 
     @Test
+    @DisplayName("fast forward runs more frames, and rewind goes back through them until the start")
+    void changesSpeed() throws InterruptedException {
+        for (int i = 0; i < 200; i++) {
+            nes.runFrame();
+        }
+        long start = nes.ppu().frameCount();
+        List<Long> played = new CopyOnWriteArrayList<>();
+        CountDownLatch forward = new CountDownLatch(120);
+        CountDownLatch backToStart = new CountDownLatch(1);
+        EmulationLoop loop = new EmulationLoop(nes, new Rewind(1 << 22), frame -> {
+            played.add(frame.ppu().frameCount());
+            forward.countDown();
+            if (forward.getCount() == 0 && frame.ppu().frameCount() == start + 2) {
+                backToStart.countDown();
+            }
+        }, failure -> { });
+        loop.setSpeed(Speed.FAST);
+
+        long began = System.nanoTime();
+        loop.start();
+        assertTrue(forward.await(5, TimeUnit.SECONDS));
+        long elapsedMillis = (System.nanoTime() - began) / 1_000_000;
+        loop.setSpeed(Speed.REWIND);
+        assertTrue(backToStart.await(5, TimeUnit.SECONDS));
+        loop.stop();
+
+        assertTrue(elapsedMillis < 1800, "120 frames took " + elapsedMillis + " ms, and 2000 is the normal speed");
+        List<Long> backwards = played.subList(played.lastIndexOf(Collections.max(played)), played.size());
+        assertEquals(backwards.stream().distinct().sorted(Comparator.reverseOrder()).toList(), backwards);
+    }
+
+    @Test
     @DisplayName("an emulation error is reported instead of dying silently")
     void reportsFailures() throws Exception {
         CompletableFuture<RuntimeException> reported = new CompletableFuture<>();
-        EmulationLoop loop = new EmulationLoop(nes, frame -> {
+        EmulationLoop loop = new EmulationLoop(nes, new Rewind(0), frame -> {
             throw new IllegalStateException("Unknown opcode");
         }, reported::complete);
 

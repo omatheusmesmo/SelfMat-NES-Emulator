@@ -9,6 +9,8 @@ import java.util.Optional;
  */
 final class Controls {
 
+    private static final int REWIND_KEY = 0x15;
+    private static final int FAST_KEY = 0x2B;
     private static final int MENU_KEY = 0x29;
     private static final int FULLSCREEN_KEY = 0x44;
 
@@ -54,6 +56,14 @@ final class Controls {
             PadCode.GUIDE, Command.MENU);
 
     private Controls() {
+    }
+
+    /** @return The speed asked for by what is being held. */
+    static Speed speed(Inputs inputs) {
+        if (inputs.isHeld(REWIND_KEY, PadCode.LEFT_TRIGGER)) {
+            return Speed.REWIND;
+        }
+        return inputs.isHeld(FAST_KEY, PadCode.RIGHT_TRIGGER) ? Speed.FAST : Speed.NORMAL;
     }
 
     /** @return Whether the key always controls the interface, so it cannot play. */

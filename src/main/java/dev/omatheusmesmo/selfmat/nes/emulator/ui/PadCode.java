@@ -20,6 +20,8 @@ final class PadCode {
     static final int DOWN = 12;
     static final int LEFT = 13;
     static final int RIGHT = 14;
+    static final int LEFT_TRIGGER = Event.PadButton.axisCode(4, true);
+    static final int RIGHT_TRIGGER = Event.PadButton.axisCode(5, true);
     static final int LEFT_STICK_LEFT = Event.PadButton.axisCode(0, false);
     static final int LEFT_STICK_RIGHT = Event.PadButton.axisCode(0, true);
     static final int LEFT_STICK_UP = Event.PadButton.axisCode(1, false);

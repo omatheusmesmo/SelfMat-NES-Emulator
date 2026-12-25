@@ -46,6 +46,7 @@ final class Stage {
 
     private GameSession shownSession;
     private int[] shownPicture = picture;
+    private String shownNotice = "";
     private float noticeShare;
     private double time;
     private float selectionRow;
@@ -87,7 +88,7 @@ final class Stage {
         if (pauseShare > 0.01f && shownMenu != null) {
             drawPauseMenu(app);
         }
-        drawNotice(app);
+        drawNotice();
         canvas.end();
     }
 
@@ -144,7 +145,15 @@ final class Stage {
         scroll = approach(scroll, scrollTarget(selected, app.library().entries().size(), visibleRows()), MOVE_SPEED, seconds);
         animateMenu(app.menu(), seconds);
         gameShare = approach(gameShare, app.mode() == App.Mode.LIBRARY ? 0 : 1, SCREEN_SPEED, seconds);
-        noticeShare = approach(noticeShare, app.isNoticeVisible() ? 1 : 0, SCREEN_SPEED, seconds);
+        String notice = switch (app.speed()) {
+            case REWIND -> "Rewinding";
+            case FAST -> "Speed " + Speed.FAST_FACTOR + "x";
+            case NORMAL -> app.isNoticeVisible() ? app.notice() : "";
+        };
+        if (!notice.isEmpty()) {
+            shownNotice = notice;
+        }
+        noticeShare = approach(noticeShare, notice.isEmpty() ? 0 : 1, SCREEN_SPEED, seconds);
         pauseShare = approach(pauseShare, app.mode() == App.Mode.PAUSED ? 1 : 0, SCREEN_SPEED, seconds);
     }
 
@@ -392,13 +401,13 @@ final class Stage {
                 y + (MENU_ROW_HEIGHT - canvas.lineHeight(Font.LABEL)) / 2, mix(Theme.DIM, Theme.GROUND, chosen), alpha);
     }
 
-    private void drawNotice(App app) {
+    private void drawNotice() {
         if (noticeShare > 0.01f) {
-            float width = canvas.textWidth(Font.BODY, app.notice()) + 48;
+            float width = canvas.textWidth(Font.BODY, shownNotice) + 48;
             float x = canvas.width() - MARGIN - width;
             float y = canvas.height() - 104 + 20 * (1 - noticeShare);
             canvas.bordered(x, y, width, 48, 14, 1.5f, Theme.LINE, Theme.PANEL, noticeShare);
-            canvas.text(Font.BODY, app.notice(), x + 24, y + (48 - canvas.lineHeight(Font.BODY)) / 2, Theme.TEXT, noticeShare);
+            canvas.text(Font.BODY, shownNotice, x + 24, y + (48 - canvas.lineHeight(Font.BODY)) / 2, Theme.TEXT, noticeShare);
         }
     }
 

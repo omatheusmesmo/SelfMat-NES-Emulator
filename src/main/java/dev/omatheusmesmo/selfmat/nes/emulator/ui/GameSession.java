@@ -19,6 +19,7 @@ final class GameSession {
     private static final int GLOW_SAMPLE_STEP = 61;
     private static final int FRAMES_BETWEEN_SAVES = 300;
     private static final int FRAMES_OF_A_GLANCE = 600;
+    private static final long REWIND_BYTES = 48 << 20;
 
     private final RomEntry rom;
     private final Nes nes;
@@ -43,7 +44,7 @@ final class GameSession {
         this.states = new StateSlots(rom.path(), checksum(cartridge));
         this.nes = new Nes(cartridge);
         this.speaker = speaker;
-        this.loop = new EmulationLoop(nes, this::finishFrame, error -> failure = String.valueOf(error.getMessage()));
+        this.loop = new EmulationLoop(nes, new Rewind(speaker == null ? 0 : REWIND_BYTES), this::finishFrame, error -> failure = String.valueOf(error.getMessage()));
         loop.start();
     }
 
@@ -63,6 +64,10 @@ final class GameSession {
     void hold(int first, int second) {
         nes.controller1().setPressed(first);
         nes.controller2().setPressed(second);
+    }
+
+    void setSpeed(Speed speed) {
+        loop.setSpeed(speed);
     }
 
     void setPaused(boolean paused) {
@@ -161,6 +166,23 @@ final class GameSession {
         return (int) (red / total) << 16 | (int) (green / total) << 8 | (int) (blue / total);
     }
 
+    /**
+     * Shortens the sound by the given factor, in place, so it lasts as long as the picture. It gets higher, like a
+     * tape that is played too fast.
+     * @return The number of samples left.
+     */
+    static int speedUp(short[] samples, int count, int factor) {
+        int shorter = count / factor;
+        for (int i = 0; i < shorter; i++) {
+            int sum = 0;
+            for (int j = 0; j < factor; j++) {
+                sum += samples[i * factor + j];
+            }
+            samples[i] = (short) (sum / factor);
+        }
+        return shorter;
+    }
+
     private static BatterySave insertBattery(RomEntry rom, ICartridge cartridge, boolean writable) throws IOException {
         byte[] memory = cartridge.getMapper().saveMemory();
         if (!rom.battery() || memory.length == 0) {
@@ -197,7 +219,11 @@ final class GameSession {
         show(console.ppu().frameBuffer());
         int count = console.apu().drainSamples(samples);
         if (speaker != null) {
-            speaker.play(samples, count);
+            switch (loop.speed()) {
+                case NORMAL -> speaker.play(samples, count);
+                case FAST -> speaker.play(samples, speedUp(samples, count, Speed.FAST_FACTOR));
+                case REWIND -> { }
+            }
         }
     }
 }
