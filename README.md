@@ -1,7 +1,7 @@
 # SelfMat NES
 
 ![Java](https://img.shields.io/badge/Java-25-blue)
-![License](https://img.shields.io/badge/License-MIT-green)
+![License](https://img.shields.io/badge/License-Apache%202.0-green)
 
 ![The library, with the selected game running as its own preview](docs/library.png)
 
@@ -132,7 +132,14 @@ Developing an NES emulator in Java is a challenging task that requires mastering
 
 ## 📄 License
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for more details.
+Copyright 2025 Matheus Oliveira
+
+Licensed under the [Apache License, Version 2.0](LICENSE).
+
+Two bundled items belong to other people and keep their own terms:
+
+- The interface text uses the [Recursive](https://github.com/arrowtype/recursive) font, under the [SIL Open Font License 1.1](src/main/resources/ui/recursive-OFL.txt).
+- The `nestest` ROM and its log, used only by the tests, are by Kevin Horton. See [their notes](src/test/resources/nestest/README.md).
 
 ---
 
