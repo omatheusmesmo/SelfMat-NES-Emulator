@@ -102,5 +102,26 @@
         </plugins>
       </build>
     </profile>
+    <profile>
+      <id>native-profile-guided</id>
+      <activation>
+        <property>
+          <name>native.profile</name>
+        </property>
+      </activation>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.graalvm.buildtools</groupId>
+            <artifactId>native-maven-plugin</artifactId>
+            <configuration>
+              <buildArgs combine.children="append">
+                <buildArg>--pgo=${native.profile}</buildArg>
+              </buildArgs>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
   </profiles>
 </project>

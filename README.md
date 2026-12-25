@@ -56,6 +56,12 @@ mvn -Pnative package
 
 `.sdkmanrc` selects the GraalVM version for [SDKMAN](https://sdkman.io/). The build takes a few minutes and about 3 GB of memory. The executable runs on other machines with the same operating system and architecture. To use every instruction of your own processor instead, add `-Dnative.march=native`.
 
+The JIT compiler of the JVM is faster than this executable once warm, because it sees the game running. Profile-guided optimization narrows that gap: the script below plays some games in an instrumented build and uses what it learned in the final one. It needs Oracle GraalVM, which is the one in `.sdkmanrc`.
+
+```bash
+tools/build-native-pgo.sh path/to/one.nes path/to/another.nes
+```
+
 Every C function called through the Foreign Function & Memory API has its signature listed in `src/main/resources/META-INF/native-image`. After binding a new one, add its signature there, or record it by running the jar with `-agentlib:native-image-agent`.
 
 ### Interface
