@@ -78,7 +78,7 @@ Games with a battery keep their progress in a `.sav` file next to the ROM. It ho
 | Enter / Backspace | Y / T | Start / Back | Start / Select |
 | R (hold) | | L2 | Rewind |
 | Tab (hold) | | R2 | Fast forward |
-| Esc | | Top or guide button | Pause menu |
+| Esc | | Top or guide button | Menu of the game or of the library |
 
 The first gamepad to connect belongs to player 1 and the next one to player 2, and both can come and go while a game runs. If one is unplugged the game pauses. Controllers that SDL does not recognize get a generic layout.
 

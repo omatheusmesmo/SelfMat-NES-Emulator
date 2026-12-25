@@ -238,18 +238,14 @@ footer .small { color: var(--dim); font-size: .95rem; margin-top: 34px; }
 
 <section class="get" id="get">
   <h2>Get the emulator</h2>
-  <p id="state">Version 0.1.0 is almost ready. Until then, you can build it with JDK 25, Maven and SDL3:</p>
-  <pre id="build">git clone https://github.com/omatheusmesmo/selfmat-nes.git
-cd selfmat-nes
-mvn package
-java -jar target/selfmat-nes-emulator-*.jar path/to/games</pre>
-  <div class="scroll" id="packages" hidden><table>
+  <p id="state">Experimental means that it starts, but few people have played on that system yet.</p>
+  <div class="scroll"><table>
     <thead><tr><th scope="col">System</th><th scope="col">You also need</th><th scope="col">State</th></tr></thead>
     <tbody>
-      <tr><th scope="row"><a data-package="linux-x64">Linux x64</a></th><td>SDL3, from your distribution</td><td>Where it is developed</td></tr>
-      <tr><th scope="row"><a data-package="windows-x64">Windows x64</a></th><td>Nothing</td><td>Experimental</td></tr>
-      <tr><th scope="row"><a data-package="macos-arm64">macOS on Apple silicon</a></th><td><code>brew install sdl3</code></td><td>Experimental, without filters</td></tr>
-      <tr><th scope="row"><a data-package=".jar">Any system with Java 25</a></th><td>SDL3</td><td>The same emulator, as a jar</td></tr>
+      <tr><th scope="row"><a href="https://github.com/omatheusmesmo/selfmat-nes/releases/latest" data-package="linux-x64">Linux x64</a></th><td>SDL3, from your distribution</td><td>Where it is developed</td></tr>
+      <tr><th scope="row"><a href="https://github.com/omatheusmesmo/selfmat-nes/releases/latest" data-package="windows-x64">Windows x64</a></th><td>Nothing</td><td>Experimental</td></tr>
+      <tr><th scope="row"><a href="https://github.com/omatheusmesmo/selfmat-nes/releases/latest" data-package="macos-arm64">macOS on Apple silicon</a></th><td><code>brew install sdl3</code></td><td>Experimental, without filters</td></tr>
+      <tr><th scope="row"><a href="https://github.com/omatheusmesmo/selfmat-nes/releases/latest" data-package=".jar">Any system with Java 25</a></th><td>SDL3</td><td>The same emulator, as a jar</td></tr>
     </tbody>
   </table></div>
   <p>No games are included. Use copies of cartridges that you own, or the many homebrew games that their authors give away.</p>
@@ -456,7 +452,7 @@ async function startScreen() {
 }
 startScreen().catch(error => console.warn("The filters are not available:", error));
 
-/* The packages of the latest release, once there is one. */
+/* Links that go straight to the packages of the latest release. Without an answer, they go to its page. */
 async function offerPackages() {
   const answer = await fetch(`https://api.github.com/repos/${REPOSITORY}/releases/latest`);
   if (!answer.ok) return;
@@ -465,8 +461,6 @@ async function offerPackages() {
   for (const link of document.querySelectorAll("[data-package]")) {
     link.href = find(link.dataset.package)?.browser_download_url ?? release.html_url;
   }
-  $("packages").hidden = false;
-  $("build").hidden = true;
   $("state").textContent = `Version ${release.tag_name.replace(/^v/, "")}. Experimental means that it starts, but few people have played on that system yet.`;
 
   const phone = /Android|iPhone|iPad/.test(navigator.userAgent);
