@@ -18,6 +18,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Predicate;
 
 /**
@@ -40,6 +41,8 @@ public final class App {
     private static final double NOTICE_SECONDS = 2;
     private static final double MAX_STEP_SECONDS = 0.1;
     private static final double NANOS_PER_SECOND = 1e9;
+    /** The screen sets the pace, up to 250 pictures a second. This is for the times when it does not, as in a hidden window. */
+    private static final long SHORTEST_FRAME_NANOS = 4_000_000;
 
     private final Window window;
     private final Settings settings;
@@ -115,6 +118,7 @@ public final class App {
             window.pollEvents(this::handle);
             frame(Math.min((now - previous) / NANOS_PER_SECOND, MAX_STEP_SECONDS));
             previous = now;
+            LockSupport.parkNanos(now + SHORTEST_FRAME_NANOS - System.nanoTime());
         }
         stopSession();
     }
