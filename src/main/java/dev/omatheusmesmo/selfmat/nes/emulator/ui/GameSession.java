@@ -93,6 +93,11 @@ final class GameSession {
         return states;
     }
 
+    /** @return A copy of the latest picture, as 0xRRGGBB pixels. */
+    synchronized int[] copyPicture() {
+        return picture.clone();
+    }
+
     CheatList cheats() {
         return cheats;
     }

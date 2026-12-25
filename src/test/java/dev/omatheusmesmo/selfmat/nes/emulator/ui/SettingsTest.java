@@ -34,4 +34,18 @@ class SettingsTest {
         Files.delete(games);
         assertEquals(Optional.empty(), new Settings(file).folder());
     }
+
+    @Test
+    @DisplayName("the volume stays between silence and full, whatever is asked for or written in the file")
+    void boundsVolume() throws IOException {
+        Path file = directory.resolve("settings.properties");
+        Settings settings = new Settings(file);
+        assertEquals(100, settings.volume());
+        settings.setVolume(-10);
+        assertEquals(0, new Settings(file).volume());
+        settings.setVolume(110);
+        assertEquals(100, new Settings(file).volume());
+        Files.writeString(file, "sound.volume=loud");
+        assertEquals(100, new Settings(file).volume());
+    }
 }

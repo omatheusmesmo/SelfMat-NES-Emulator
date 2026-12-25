@@ -56,6 +56,8 @@ Every button can be changed for each player under *Controls* in the pause menu.
 |---|---|
 | F5 / F8 | Save / load state |
 | C | CRT effect on or off |
+| M | Mute |
+| F12 | Screenshot, saved in the pictures folder |
 | F11 | Fullscreen |
 | O | Choose a folder (library only) |
 

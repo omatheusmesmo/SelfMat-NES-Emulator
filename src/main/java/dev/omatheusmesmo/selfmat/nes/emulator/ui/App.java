@@ -2,13 +2,17 @@ package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Apu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Button;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Event;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Speaker;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Window;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.function.Predicate;
@@ -27,6 +31,8 @@ public final class App {
     private static final int ROWS_PER_PAGE = 8;
     private static final double PREVIEW_DELAY_SECONDS = 0.25;
     private static final int MAX_TEXT = 60;
+    private static final int VOLUME_STEP = 10;
+    private static final DateTimeFormatter SCREENSHOT_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH.mm.ss.SSS");
     private static final double NOTICE_SECONDS = 2;
     private static final double MAX_STEP_SECONDS = 0.1;
     private static final double NANOS_PER_SECOND = 1e9;
@@ -60,6 +66,7 @@ public final class App {
         this.stage = new Stage(window.canvas());
         this.gameMenus = new GameMenus(this, window, settings, bindings);
         restoreControls();
+        applyVolume();
         window.setIcon(Wordmark.icon(), Wordmark.iconSize());
     }
 
@@ -216,6 +223,8 @@ public final class App {
         switch (command) {
             case FULLSCREEN -> window.toggleFullscreen();
             case TOGGLE_CRT -> settings.setCrt(!settings.crt());
+            case MUTE -> toggleMute();
+            case SCREENSHOT -> takeScreenshot();
             case SAVE_STATE -> saveState(slot);
             case LOAD_STATE -> loadState(slot);
             default -> {
@@ -225,6 +234,39 @@ public final class App {
                     executeInGame(command);
                 }
             }
+        }
+    }
+
+    void toggleMute() {
+        settings.setMuted(!settings.muted());
+        applyVolume();
+        announce(settings.muted() ? "Muted" : "Volume " + settings.volume() + "%");
+    }
+
+    void changeVolume(int steps) {
+        settings.setVolume(settings.volume() + steps * VOLUME_STEP);
+        settings.setMuted(false);
+        applyVolume();
+    }
+
+    private void applyVolume() {
+        speaker.setVolume(settings.muted() ? 0 : settings.volume());
+    }
+
+    /** Keeps the picture of the game in the pictures of the user, or next to the ROM where there is no such folder. */
+    private void takeScreenshot() {
+        if (session == null) {
+            return;
+        }
+        RomEntry rom = session.rom();
+        try {
+            Path folder = Window.picturesFolder().map(pictures -> pictures.resolve(TITLE)).orElse(rom.path().getParent());
+            String name = rom.title() + " " + SCREENSHOT_TIME.format(LocalDateTime.now()) + ".png";
+            Files.createDirectories(folder);
+            Files.write(folder.resolve(name), Png.encode(session.copyPicture(), Ppu.SCREEN_WIDTH));
+            announce("Screenshot saved in " + folder.getFileName());
+        } catch (IOException e) {
+            announce("The screenshot could not be saved");
         }
     }
 
