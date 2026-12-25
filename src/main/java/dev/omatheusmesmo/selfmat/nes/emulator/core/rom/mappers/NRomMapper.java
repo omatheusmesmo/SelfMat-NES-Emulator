@@ -2,7 +2,7 @@ package dev.omatheusmesmo.selfmat.nes.emulator.core.rom.mappers;
 
 /**
  * Implements Mapper 0 (NROM).
- * Supports 16KB or 32KB PRG ROM and 8KB CHR ROM or RAM.
+ * Supports 16KB or 32KB PRG ROM, 8KB CHR ROM or RAM, and 8KB PRG RAM at $6000 (used by Family BASIC and test ROMs).
  * Handles 16KB PRG ROM mirroring. No bank switching.
  */
 public class NRomMapper extends Mapper {
@@ -23,6 +23,7 @@ public class NRomMapper extends Mapper {
      */
     public NRomMapper(int mapperNumber, int prgRomSizeBytes, int chrDataSizeBytes, boolean isVerticalMirroring) {
         super(mapperNumber, prgRomSizeBytes, chrDataSizeBytes, isVerticalMirroring);
+        this.prgRamData = new byte[8 * 1024];
         validateNromConfiguration(mapperNumber, prgBanks); // Example of using a private helper even in constructor
     }
 

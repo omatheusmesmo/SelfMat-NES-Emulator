@@ -85,6 +85,7 @@ public abstract class Mapper {
     /**
      * Loads the actual PRG and CHR ROM data arrays into the mapper.
      * Should be called after construction and after data is read from the file.
+     * Ends with a {@link #reset()}, because bank offsets can only be computed once the ROM size is known.
      *
      * @param prgRomData The byte array containing the PRG ROM data.
      * @param chrRomData The byte array containing the CHR ROM data (used only if chrBanks > 0).
@@ -95,6 +96,7 @@ public abstract class Mapper {
         if (this.chrBanks > 0) {
             this.chrData = chrRomData;
         }
+        reset();
     }
 
     // --- Abstract Core I/O Methods ---
@@ -145,10 +147,20 @@ public abstract class Mapper {
 
     /**
      * Sets the mirroring mode. Called by concrete mapper implementations (e.g., MMC1, MMC3).
+     * Ignored on four-screen cartridges, whose extra VRAM is hardwired.
      * @param mode The new mirroring mode to set.
      */
     protected final void setMirroringMode(MirroringMode mode) {
-        this.mirroringMode = mode;
+        if (this.mirroringMode != MirroringMode.FOUR_SCREEN) {
+            this.mirroringMode = mode;
+        }
+    }
+
+    /**
+     * Declares that the cartridge carries its own VRAM for four independent nametables.
+     */
+    public final void useFourScreenVram() {
+        this.mirroringMode = MirroringMode.FOUR_SCREEN;
     }
 
     /**
@@ -166,6 +178,14 @@ public abstract class Mapper {
     public boolean onScanline() {
         // Override in specific mappers if needed
         return false; // Default: no IRQ
+    }
+
+    /**
+     * Tells whether the mapper is holding the CPU IRQ line. It stays asserted until the game acknowledges it.
+     * @return true while an IRQ is pending, false otherwise.
+     */
+    public boolean irqPending() {
+        return false;
     }
 
     /**

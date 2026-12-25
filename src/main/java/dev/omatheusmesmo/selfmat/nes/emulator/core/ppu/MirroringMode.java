@@ -4,10 +4,10 @@ package dev.omatheusmesmo.selfmat.nes.emulator.core.ppu;
  * Represents the different PPU nametable mirroring modes.
  */
 public enum MirroringMode {
-    /** Nametables are arranged for horizontal scrolling. */
+    /** $2000 and $2400 share one physical bank, $2800 and $2C00 the other. Used by games that scroll vertically. */
     HORIZONTAL,
 
-    /** Nametables are arranged for vertical scrolling. */
+    /** $2000 and $2800 share one physical bank, $2400 and $2C00 the other. Used by games that scroll horizontally. */
     VERTICAL,
 
     /** All four virtual nametables map to the same physical VRAM bank. */
