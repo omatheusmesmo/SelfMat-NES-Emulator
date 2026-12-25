@@ -28,8 +28,10 @@ final class EmulationLoop {
 
     private volatile boolean running = true;
     private volatile boolean paused;
+    private volatile boolean frameWanted;
     private volatile boolean atBreakpoint;
     private volatile Speed speed = Speed.NORMAL;
+    private volatile FastForward fastForward = FastForward.QUADRUPLE;
     private volatile Predicate<Nes> gate = console -> true;
     private final ReentrantLock console = new ReentrantLock(true);
 
@@ -60,6 +62,14 @@ final class EmulationLoop {
         this.speed = speed;
     }
 
+    FastForward fastForward() {
+        return fastForward;
+    }
+
+    void setFastForward(FastForward fastForward) {
+        this.fastForward = fastForward;
+    }
+
     /** @param gate Asked before each frame, on the emulation thread, whether the frame can run already. */
     void setGate(Predicate<Nes> gate) {
         this.gate = gate;
@@ -67,7 +77,13 @@ final class EmulationLoop {
 
     void setPaused(boolean paused) {
         this.paused = paused;
+        frameWanted = false;
         atBreakpoint = false;
+    }
+
+    /** Runs only one frame of a paused console. */
+    void advanceFrame() {
+        frameWanted = true;
     }
 
     /** @return What runs the console. It must only be used inside {@link #withConsole(Function)}. */
@@ -108,10 +124,11 @@ final class EmulationLoop {
         try {
             long deadline = System.nanoTime();
             while (running) {
-                if (!paused) {
+                if (!paused || frameWanted) {
+                    frameWanted = false;
                     withConsole(this::runFrame);
                 }
-                deadline = waitUntil(deadline + (speed == Speed.FAST ? frameNanos / Speed.FAST_FACTOR : frameNanos));
+                deadline = waitUntil(deadline + (speed == Speed.FAST ? frameNanos / fastForward.factor() : frameNanos));
             }
         } catch (RuntimeException e) {
             onFailure.accept(e);

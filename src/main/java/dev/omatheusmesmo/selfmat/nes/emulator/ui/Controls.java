@@ -32,16 +32,18 @@ final class Controls {
             Map.entry(0x1B, Command.CONFIRM),
             Map.entry(0x12, Command.CHOOSE_FOLDER));
 
-    private static final Map<Integer, Command> GLOBAL_KEY_COMMANDS = Map.of(
-            MENU_KEY, Command.MENU,
-            FULLSCREEN_KEY, Command.FULLSCREEN,
-            0x06, Command.NEXT_FILTER,
-            0x3E, Command.SAVE_STATE,
-            0x41, Command.LOAD_STATE,
-            0x10, Command.MUTE,
-            0x45, Command.SCREENSHOT,
-            0x43, Command.DEBUGGER,
-            0x3F, Command.TURN_DISK);
+    private static final Map<Integer, Command> GLOBAL_KEY_COMMANDS = Map.ofEntries(
+            Map.entry(MENU_KEY, Command.MENU),
+            Map.entry(FULLSCREEN_KEY, Command.FULLSCREEN),
+            Map.entry(0x06, Command.NEXT_FILTER),
+            Map.entry(0x3E, Command.SAVE_STATE),
+            Map.entry(0x41, Command.LOAD_STATE),
+            Map.entry(0x10, Command.MUTE),
+            Map.entry(0x45, Command.SCREENSHOT),
+            Map.entry(0x43, Command.DEBUGGER),
+            Map.entry(0x3F, Command.TURN_DISK),
+            Map.entry(0x13, Command.FREEZE),
+            Map.entry(0x37, Command.NEXT_FRAME));
 
     private static final Map<Integer, Command> PAD_COMMANDS = Map.ofEntries(
             Map.entry(PadCode.SOUTH, Command.CONFIRM),
