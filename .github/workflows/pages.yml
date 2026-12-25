@@ -1,0 +1,45 @@
+name: Web page
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - tools/shaders/**
+      - tools/build-site.sh
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Put the page together
+        run: tools/build-site.sh
+
+      - name: Prepare it for GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: target/site
+
+      - name: Publish it
+        id: deployment
+        uses: actions/deploy-pages@v4
