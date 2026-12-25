@@ -10,6 +10,8 @@ import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Controller;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.ICartridge;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.RomLoader;
+import dev.omatheusmesmo.selfmat.nes.emulator.netplay.Handshake;
+import dev.omatheusmesmo.selfmat.nes.emulator.netplay.Netplay;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Speaker;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sound.SoundEffects;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sound.SoundProfile;
@@ -41,6 +43,9 @@ final class GameSession {
     private final CheatList cheats;
     private long framesPlayed;
     private boolean zapper;
+    private Netplay netplay;
+    private boolean guest;
+    private final long romChecksum;
     private final short[] samples = new short[Apu.SAMPLE_RATE / 10];
     private final short[] pulseDifference = new short[samples.length];
     private final short[] stereo = new short[2 * samples.length];
@@ -56,10 +61,16 @@ final class GameSession {
      * @param speaker Where the sound goes, or null for a silent preview, which never changes the saved game.
      */
     GameSession(RomEntry rom, Region region, Speaker speaker) throws IOException {
+        this(rom, region, speaker, speaker != null);
+    }
+
+    /** @param savesProgress Whether the battery of the cartridge is written to its file. */
+    GameSession(RomEntry rom, Region region, Speaker speaker, boolean savesProgress) throws IOException {
         this.rom = rom;
         ICartridge cartridge = new RomLoader().loadRom(rom.path().toString());
-        this.save = insertBattery(rom, cartridge, speaker != null);
-        this.states = new StateSlots(rom.path(), checksum(cartridge));
+        this.save = insertBattery(rom, cartridge, savesProgress);
+        this.romChecksum = checksum(cartridge);
+        this.states = new StateSlots(rom.path(), romChecksum);
         this.nes = new Nes(cartridge, region);
         this.cheats = new CheatList(rom.path());
         nes.setCheats(speaker == null ? List.of() : cheats.inUse());
@@ -87,9 +98,69 @@ final class GameSession {
      * @param turboButtons What they want to press many times a second.
      */
     void hold(int player, int buttons, int turboButtons) {
+        if (netplay != null) {
+            if (player == 0) {
+                netplay.hold(buttons, turboButtons);
+            }
+            return;
+        }
         Controller controller = player == 0 ? nes.controller1() : nes.controller2();
         controller.setPressed(buttons);
         controller.setTurbo(turboButtons);
+    }
+
+    /** Tells apart the games of two players who want to play together. */
+    long romChecksum() {
+        return romChecksum;
+    }
+
+    /** @return The state that the other player must start from. */
+    byte[] copyConsole() {
+        return loop.withConsole(Nes::saveState);
+    }
+
+    /**
+     * Shares the game with another player from the given state on. Everything that only one of the consoles would have
+     * is taken away.
+     */
+    void share(Handshake.Start start) {
+        connectZapper(false);
+        loop.withConsole(console -> {
+            console.setCheats(List.of());
+            console.loadState(start.state());
+            return null;
+        });
+        loop.setSpeed(Speed.NORMAL);
+        netplay = start.netplay();
+        guest |= netplay.player() != 0;
+        loop.setGate(netplay::startFrame);
+    }
+
+    boolean isShared() {
+        return netplay != null;
+    }
+
+    boolean isWaitingForPlayer() {
+        return netplay != null && netplay.isWaiting();
+    }
+
+    /** @return Why the game has just stopped being shared, if it has. From then on it goes on with one player. */
+    Optional<String> takeSharingEnd() {
+        Optional<String> ending = netplay == null ? Optional.empty() : netplay.ending();
+        ending.ifPresent(reason -> {
+            loop.setGate(console -> true);
+            netplay = null;
+            hold(0, 0, 0);
+            hold(1, 0, 0);
+            applyCheats();
+        });
+        return ending;
+    }
+
+    void stopSharing() {
+        if (netplay != null) {
+            netplay.close();
+        }
     }
 
     boolean hasZapper() {
@@ -224,8 +295,9 @@ final class GameSession {
      * Stops the game, which can be continued later from the last session slot unless it was only a glance.
      */
     void stop() {
+        stopSharing();
         loop.stop();
-        if (speaker != null && failure == null && framesPlayed >= FRAMES_OF_A_GLANCE) {
+        if (!guest && speaker != null && failure == null && framesPlayed >= FRAMES_OF_A_GLANCE) {
             try {
                 saveState(StateSlots.LAST_SESSION);
             } catch (IOException e) {
