@@ -22,7 +22,7 @@ A **Nintendo Entertainment System emulator** written in Java, with an interface 
 - **Light gun** games, aimed with the mouse.
 - **Rewind**, fast forward at 2, 4 or 8 times the speed, and frame by frame.
 - **Cheats** in Game Genie and raw formats.
-- **Seven video filters**: televisions, arcade monitor, scanlines, handheld LCD, smooth upscaling and sharp pixels.
+- **Eight video filters**: televisions, arcade monitor, scanlines, handheld LCD, smooth upscaling, shapes in relief and sharp pixels.
 - **Sound** in stereo, with tones, echo and a switch for each channel.
 - **American, Japanese and European** games, each at the speed of its console.
 - **Famicom Disk System**, with its sound channel and games that save on the disk.
@@ -84,9 +84,11 @@ Games for the Zapper need the light gun in the second port, which *Controls* swa
 
 ### Pictures, sound, saves and cheats
 
-**Video filters** decide how the picture is drawn: a television, one with an old composite cable, an arcade monitor, scanlines, a handheld LCD, smooth shapes (upscaling that redraws the edges, in the style of xBR) or sharp pixels. The *Screen* menu also changes the shape of the picture, which can stretch to the whole window, sets the margin around it, hides the edges that televisions never showed, and can give every row of the picture the same height, so that no row looks thicker than another.
+**Video filters** decide how the picture is drawn: a television, one with an old composite cable, an arcade monitor, scanlines, a handheld LCD, smooth shapes (upscaling that redraws the edges, in the style of xBR), those same shapes in relief, as if a lamp lit them from the top left, or sharp pixels. The *Screen* menu also changes the shape of the picture, which can stretch to the whole window, sets the margin around it, hides the edges that televisions never showed, and can give every row of the picture the same height, so that no row looks thicker than another.
 
 ![The same picture with six of the filters](docs/filters.png)
+
+![Sharp pixels, and the same letters in relief](docs/relief.png)
 
 **Sound** has its own menu. The tone can be the one of the console, a television speaker, a softer one or one with deep bass. Stereo places the two pulse channels apart, echo puts the console in a room or a hall, and each channel can be silenced, for example to listen only to the melody. Everything is off at first, which is the sound of the console.
 

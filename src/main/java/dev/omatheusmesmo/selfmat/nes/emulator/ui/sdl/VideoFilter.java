@@ -12,6 +12,7 @@ public enum VideoFilter {
     SCANLINES("Scanlines", false),
     LCD("Handheld LCD", false),
     SMOOTH("Smooth shapes", false),
+    RELIEF("Shapes in relief", false),
     SHARP("Sharp pixels", false);
 
     /** How much the curved filters bend the picture. These must match {@code curve} in {@code common.glsl}. */
