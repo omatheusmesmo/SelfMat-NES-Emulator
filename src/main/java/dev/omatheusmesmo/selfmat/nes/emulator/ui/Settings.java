@@ -1,10 +1,13 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
+
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Optional;
 import java.util.Properties;
 
@@ -14,6 +17,7 @@ import java.util.Properties;
 final class Settings {
 
     private static final String FOLDER = "library.folder";
+    private static final String REGION = "region.";
     private static final String VOLUME = "sound.volume";
     private static final String MUTED = "sound.muted";
     private static final int MAX_VOLUME = 100;
@@ -67,6 +71,16 @@ final class Settings {
 
     void setVolume(int percent) {
         set(VOLUME, Integer.toString(Math.clamp(percent, 0, MAX_VOLUME)));
+    }
+
+    /** @return The version of the console that the user chose for a game, if they did. */
+    Optional<Region> region(Path rom) {
+        String name = values.getProperty(REGION + rom.getFileName());
+        return Arrays.stream(Region.values()).filter(region -> region.name().equals(name)).findFirst();
+    }
+
+    void setRegion(Path rom, Region region) {
+        set(REGION + rom.getFileName(), region.name());
     }
 
     boolean muted() {

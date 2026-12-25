@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Apu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Event;
@@ -362,6 +363,20 @@ public final class App {
         resume();
     }
 
+    /** Starts the game again on the next version of the console, and remembers it. */
+    void changeRegion() {
+        RomEntry rom = session.rom();
+        Region[] regions = Region.values();
+        Region next = regions[(session.region().ordinal() + 1) % regions.length];
+        settings.setRegion(rom.path(), next);
+        play();
+        if (session == null) {
+            showLibrary();
+        } else {
+            announce("Restarted as " + next);
+        }
+    }
+
     void leaveGame() {
         stopSession();
         showLibrary();
@@ -497,6 +512,7 @@ public final class App {
             startSession(rom, speaker);
             if (session != null) {
                 mode = Mode.PLAYING;
+                menus.clear();
                 inputs.releaseAll();
                 window.setTitle(rom.title() + " - " + TITLE);
             }
@@ -522,7 +538,7 @@ public final class App {
 
     private void startSession(RomEntry rom, Speaker output) {
         try {
-            session = new GameSession(rom, output);
+            session = new GameSession(rom, settings.region(rom.path()).orElse(rom.region()), output);
         } catch (IOException | RuntimeException e) {
             failure = String.valueOf(e.getMessage());
         }

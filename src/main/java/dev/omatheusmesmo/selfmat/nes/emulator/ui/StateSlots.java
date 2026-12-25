@@ -29,7 +29,7 @@ final class StateSlots {
 
     private static final int SIGNATURE = 0x534D4E53;
     /** Must grow when the state of any component changes, because old files would load as garbage. */
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     private static final String DAMAGED = "The file is damaged";
     private static final int MAX_PIXELS = 1 << 20;
     private static final int MAX_CONSOLE_BYTES = 1 << 24;

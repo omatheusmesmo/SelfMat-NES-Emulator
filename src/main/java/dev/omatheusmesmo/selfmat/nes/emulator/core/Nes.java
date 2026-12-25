@@ -22,9 +22,11 @@ import java.util.List;
 public final class Nes {
 
     private static final int PPU_DOTS_PER_CPU_CYCLE = 3;
+    private static final int CYCLES_PER_EXTRA_DOT = 5;
     /** The dot of each CPU cycle at which the CPU samples the NMI line, counted from its bus access. */
     private static final int NMI_SAMPLE_DOT = 1;
 
+    private final Region region;
     private final Mapper mapper;
     private final Bus bus;
     private final CPU cpu;
@@ -34,6 +36,8 @@ public final class Nes {
 
     /** Dots since the last CPU cycle. */
     private int cpuPhase;
+    /** CPU cycles since the last one that lasted longer, in the regions that have them. */
+    private int evenCycles;
     private long masterClock;
     private long cpuCycles;
     private boolean nmiAsserted;
@@ -43,14 +47,22 @@ public final class Nes {
      * @param cartridge The game cartridge to run.
      */
     public Nes(ICartridge cartridge) {
+        this(cartridge, Region.NTSC);
+    }
+
+    /**
+     * @param region The version of the console.
+     */
+    public Nes(ICartridge cartridge, Region region) {
+        this.region = region;
         this.mapper = cartridge.getMapper();
-        this.ppu = new Ppu(new PpuBus(cartridge));
-        this.bus = new Bus(cartridge, ppu, controller1, controller2);
+        this.ppu = new Ppu(new PpuBus(cartridge), region);
+        this.bus = new Bus(cartridge, ppu, controller1, controller2, new Apu.Timing(region));
         this.cpu = new CPU(bus);
     }
 
     /**
-     * Advances the whole machine by one PPU dot. The CPU is clocked on the first dot and on every third
+     * Advances the whole machine by one PPU dot, or two where a CPU cycle lasts longer. The CPU is clocked on the first dot and on every third
      * dot after it. The relative alignment of CPU and PPU at power-on varies on real hardware.
      */
     public void clock() {
@@ -67,8 +79,24 @@ public final class Nes {
                 updateNmi();
             }
         }
-        cpuPhase = cpuPhase == PPU_DOTS_PER_CPU_CYCLE - 1 ? 0 : cpuPhase + 1;
+        cpuPhase++;
+        if (cpuPhase == PPU_DOTS_PER_CPU_CYCLE) {
+            cpuPhase = 0;
+            if (region.hasUnevenCpuCycles()) {
+                alignUnevenCycle();
+            }
+        }
         masterClock++;
+    }
+
+    /** Makes one of every five CPU cycles last one more dot. The CPU does nothing on that dot. */
+    private void alignUnevenCycle() {
+        evenCycles++;
+        if (evenCycles == CYCLES_PER_EXTRA_DOT) {
+            evenCycles = 0;
+            ppu.clock();
+            masterClock++;
+        }
     }
 
     /**
@@ -104,6 +132,7 @@ public final class Nes {
         ppu.reset();
         bus.apu().reset();
         cpuPhase = 0;
+        evenCycles = 0;
         masterClock = 0;
         cpuCycles = 0;
         nmiAsserted = false;
@@ -117,6 +146,10 @@ public final class Nes {
     /** @return The number of CPU cycles clocked since the last reset. */
     public long cpuCycles() {
         return cpuCycles;
+    }
+
+    public Region region() {
+        return region;
     }
 
     /** @return The CPU. */
@@ -187,6 +220,9 @@ public final class Nes {
     }
 
     private void sync(StateStream state) {
+        if (state.sync(region, Region.values()) != region) {
+            throw new IllegalArgumentException("The state belongs to another version of the console");
+        }
         mapper.sync(state);
         bus.sync(state);
         cpu.sync(state);
@@ -194,6 +230,7 @@ public final class Nes {
         controller1.sync(state);
         controller2.sync(state);
         cpuPhase = state.sync(cpuPhase);
+        evenCycles = state.sync(evenCycles);
         masterClock = state.sync(masterClock);
         cpuCycles = state.sync(cpuCycles);
         nmiAsserted = state.sync(nmiAsserted);

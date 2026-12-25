@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.apu;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
 
 import java.util.function.IntUnaryOperator;
@@ -17,23 +18,31 @@ public final class Apu {
     private static final int STATUS_REGISTER = 0x15;
     private static final int FRAME_COUNTER_REGISTER = 0x17;
 
-    private static final int FIRST_QUARTER = 7457;
-    private static final int SECOND_QUARTER = 14913;
-    private static final int THIRD_QUARTER = 22371;
-    private static final int FOUR_STEP_END = 29829;
-    private static final int FIVE_STEP_END = 37281;
     /** The frame counter starts with the console, while the CPU is still going through its reset sequence. */
     private static final int CYCLES_BEFORE_FIRST_INSTRUCTION = 7;
     private static final int RESTART_DELAY_ON_EVEN_CYCLE = 3;
     private static final int RESTART_DELAY_ON_ODD_CYCLE = 4;
 
+    /** The numbers that change with the version of the console. The steps of the frame counter are in CPU cycles. */
+    public record Timing(double cpuFrequency, int firstQuarter, int secondQuarter, int thirdQuarter, int fourStepEnd,
+                         int fiveStepEnd, int[] noisePeriods, int[] dmcPeriods) {
+
+        public Timing(Region region) {
+            this(region.cpuFrequency(), region.hasPalSound() ? 8313 : 7457, region.hasPalSound() ? 16627 : 14913,
+                    region.hasPalSound() ? 24939 : 22371, region.hasPalSound() ? 33253 : 29829,
+                    region.hasPalSound() ? 41565 : 37281, region.hasPalSound() ? NoiseChannel.PAL_PERIODS : NoiseChannel.NTSC_PERIODS,
+                    region.hasPalSound() ? DmcChannel.PAL_PERIODS : DmcChannel.NTSC_PERIODS);
+        }
+    }
+
+    private final Timing timing;
     private final PulseChannel pulse1 = new PulseChannel(1);
     private final PulseChannel pulse2 = new PulseChannel(0);
     private final TriangleChannel triangle = new TriangleChannel();
-    private final NoiseChannel noise = new NoiseChannel();
+    private final NoiseChannel noise;
     private final DmcChannel dmc;
     private final Mixer mixer = new Mixer();
-    private final SampleBuffer samples = new SampleBuffer();
+    private final SampleBuffer samples;
 
     private boolean oddCycle;
     private int frameCycle = CYCLES_BEFORE_FIRST_INSTRUCTION;
@@ -45,7 +54,14 @@ public final class Apu {
      * @param memoryReader Fetches a byte of CPU memory for the DMC, halting the CPU while it does.
      */
     public Apu(IntUnaryOperator memoryReader) {
-        this.dmc = new DmcChannel(memoryReader);
+        this(memoryReader, new Timing(Region.NTSC));
+    }
+
+    public Apu(IntUnaryOperator memoryReader, Timing timing) {
+        this.timing = timing;
+        this.noise = new NoiseChannel(timing.noisePeriods());
+        this.dmc = new DmcChannel(memoryReader, timing.dmcPeriods());
+        this.samples = new SampleBuffer(timing.cpuFrequency());
     }
 
     /**
@@ -167,14 +183,14 @@ public final class Apu {
      */
     private void clockFrameCounter() {
         frameCycle++;
-        int end = fiveStepMode ? FIVE_STEP_END : FOUR_STEP_END;
-        if (frameCycle == FIRST_QUARTER || frameCycle == THIRD_QUARTER) {
+        int end = fiveStepMode ? timing.fiveStepEnd() : timing.fourStepEnd();
+        if (frameCycle == timing.firstQuarter() || frameCycle == timing.thirdQuarter()) {
             clockQuarterFrame();
-        } else if (frameCycle == SECOND_QUARTER || frameCycle == end) {
+        } else if (frameCycle == timing.secondQuarter() || frameCycle == end) {
             clockQuarterFrame();
             clockHalfFrame();
         }
-        if (frameCycle >= FOUR_STEP_END - 1 && !fiveStepMode && !frameIrqInhibited) {
+        if (frameCycle >= timing.fourStepEnd() - 1 && !fiveStepMode && !frameIrqInhibited) {
             frameIrqPending = true;
         }
         if (frameCycle > end) {

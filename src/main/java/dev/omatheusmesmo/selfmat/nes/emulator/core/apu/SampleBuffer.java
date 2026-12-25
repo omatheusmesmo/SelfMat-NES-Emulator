@@ -9,7 +9,6 @@ import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
  */
 final class SampleBuffer {
 
-    private static final double CPU_FREQUENCY = 1_789_772.5;
     private static final double HIGH_PASS_FREQUENCY = 90;
     private static final double AMPLITUDE = 30_000;
 
@@ -17,6 +16,7 @@ final class SampleBuffer {
     private final double highPassFactor =
             1 / (1 + 2 * Math.PI * HIGH_PASS_FREQUENCY / Apu.SAMPLE_RATE);
 
+    private final double samplesPerCycle;
     private int count;
     private double phase;
     private double sum;
@@ -24,10 +24,14 @@ final class SampleBuffer {
     private double previousInput;
     private double previousOutput;
 
+    SampleBuffer(double cpuFrequency) {
+        samplesPerCycle = Apu.SAMPLE_RATE / cpuFrequency;
+    }
+
     void add(double level) {
         sum += level;
         summed++;
-        phase += Apu.SAMPLE_RATE / CPU_FREQUENCY;
+        phase += samplesPerCycle;
         if (phase >= 1) {
             phase -= 1;
             emit(sum / summed);

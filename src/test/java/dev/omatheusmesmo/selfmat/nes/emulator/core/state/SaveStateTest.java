@@ -35,10 +35,11 @@ class SaveStateTest {
     /** This board only exists with CHR RAM. */
     private static final int BNROM = 34;
 
-    /** Outputs that the next frame replaces, inputs from outside, and contents of the ROM. */
+    /** Outputs that the next frame replaces, inputs from outside, contents of the ROM, and tables that consoles share. */
     private static final Set<String> NOT_STATE = Set.of(
             "Ppu.frameBuffer", "SampleBuffer.samples", "SampleBuffer.count", "Controller.pressed",
-            "Controller.turbo", "Controller.turboDown", "Mapper.prgRomData");
+            "Controller.turbo", "Controller.turboDown", "Mapper.prgRomData",
+            "NoiseChannel.periods", "DmcChannel.periods");
 
     @TempDir
     Path directory;

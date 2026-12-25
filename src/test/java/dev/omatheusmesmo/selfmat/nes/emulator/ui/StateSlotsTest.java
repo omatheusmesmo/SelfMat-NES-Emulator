@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.InesImage;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.StateSlots.Moment;
 import org.junit.jupiter.api.BeforeEach;
@@ -96,7 +97,7 @@ class StateSlotsTest {
     @DisplayName("a session shows the picture of the state it loads, even while paused")
     void sessionLoadsState() throws IOException {
         Files.write(rom, InesImage.build(2, 1, 0, 0));
-        GameSession session = new GameSession(RomEntry.read(rom).orElseThrow(), null);
+        GameSession session = new GameSession(RomEntry.read(rom).orElseThrow(), Region.PAL, null);
         try {
             session.setPaused(true);
             session.saveState(3);

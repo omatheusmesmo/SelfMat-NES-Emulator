@@ -8,17 +8,17 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * Runs a console on its own thread at the NTSC frame rate. The console is only touched by that thread, so
+ * Runs a console on its own thread at the frame rate of its region. The console is only touched by that thread, so
  * the other methods leave requests that the loop serves between frames.
  */
 final class EmulationLoop {
 
-    private static final double FRAMES_PER_SECOND = 60.0988;
-    private static final long FRAME_NANOS = (long) (1_000_000_000 / FRAMES_PER_SECOND);
-    private static final long MAX_LAG_NANOS = 5 * FRAME_NANOS;
+    private static final double NANOS_PER_SECOND = 1e9;
+    private static final long MAX_LAG_NANOS = 80_000_000;
 
     private final Nes nes;
     private final Rewind rewind;
+    private final long frameNanos;
     private final Consumer<Nes> onFrame;
     private final Consumer<RuntimeException> onFailure;
     private final Thread thread = new Thread(this::run, "nes-emulation");
@@ -35,6 +35,7 @@ final class EmulationLoop {
      */
     EmulationLoop(Nes nes, Rewind rewind, Consumer<Nes> onFrame, Consumer<RuntimeException> onFailure) {
         this.nes = nes;
+        this.frameNanos = (long) (NANOS_PER_SECOND / nes.region().framesPerSecond());
         this.rewind = rewind;
         this.onFrame = onFrame;
         this.onFailure = onFailure;
@@ -88,7 +89,7 @@ final class EmulationLoop {
                 if (!paused) {
                     withConsole(this::runFrame);
                 }
-                deadline = waitUntil(deadline + (speed == Speed.FAST ? FRAME_NANOS / Speed.FAST_FACTOR : FRAME_NANOS));
+                deadline = waitUntil(deadline + (speed == Speed.FAST ? frameNanos / Speed.FAST_FACTOR : frameNanos));
             }
         } catch (RuntimeException e) {
             onFailure.accept(e);

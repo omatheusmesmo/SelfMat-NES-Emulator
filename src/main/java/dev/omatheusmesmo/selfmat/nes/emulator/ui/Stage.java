@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Canvas;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Font;
@@ -271,6 +272,9 @@ final class Stage {
             chip = drawChip("Mapper " + rom.mapper(), chip, y + 56, Theme.CREAM, alpha);
             chip = drawChip("PRG " + rom.prgKilobytes() + " KB", chip, y + 56, Theme.SOFT, alpha);
             chip = drawChip(rom.chrKilobytes() == 0 ? "CHR RAM" : "CHR " + rom.chrKilobytes() + " KB", chip, y + 56, Theme.SOFT, alpha);
+            if (rom.region() != Region.NTSC) {
+                chip = drawChip(rom.region().name(), chip, y + 56, Theme.SOFT, alpha);
+            }
             if (rom.battery()) {
                 drawChip("Battery", chip, y + 56, Theme.SOFT, alpha);
             }

@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.ppu;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
 
 import java.util.Arrays;
@@ -16,15 +17,11 @@ public class Ppu {
 
     /** Number of dots (PPU clock cycles) in one scanline, numbered 0 to 340. */
     public static final int DOTS_PER_SCANLINE = 341;
-    /** Number of scanlines in one NTSC frame: 240 visible, 1 post-render, 20 vblank and 1 pre-render. */
-    public static final int SCANLINES_PER_FRAME = 262;
     /** Width of the picture in pixels. */
     public static final int SCREEN_WIDTH = 256;
     /** Height of the picture in pixels. */
     public static final int SCREEN_HEIGHT = 240;
 
-    private static final int VBLANK_SCANLINE = 241;
-    private static final int PRE_RENDER_SCANLINE = 261;
     /** Where the third read of the same nametable address reveals a new scanline to the MMC5. */
     private static final int SCANLINE_DETECTION_DOT = 4;
     private static final int SPRITE_FETCH_DOT = 257;
@@ -54,6 +51,10 @@ public class Ppu {
     private static final int HORIZONTAL_BITS = COARSE_X | NAMETABLE_X;
     private static final int VERTICAL_BITS = COARSE_Y | NAMETABLE_Y | FINE_Y;
 
+    private final Region region;
+    private final int vblankScanline;
+    /** The last one, which fetches the first tiles of the next picture. */
+    private final int preRenderScanline;
     private final PpuBus bus;
     private final SpriteUnit sprites = new SpriteUnit();
     private final int[] frameBuffer = new int[SCREEN_WIDTH * SCREEN_HEIGHT];
@@ -92,7 +93,15 @@ public class Ppu {
      * @param bus The PPU address space.
      */
     public Ppu(PpuBus bus) {
+        this(bus, Region.NTSC);
+    }
+
+    /** @param region The version of the console, which decides the size of a frame. */
+    public Ppu(PpuBus bus, Region region) {
         this.bus = bus;
+        this.region = region;
+        this.vblankScanline = region.vblankScanline();
+        this.preRenderScanline = region.scanlines() - 1;
     }
 
     /**
@@ -105,14 +114,14 @@ public class Ppu {
             if (dot >= 1 && dot <= SCREEN_WIDTH) {
                 outputPixel(dot - 1);
             }
-        } else if (scanline == PRE_RENDER_SCANLINE) {
+        } else if (scanline == preRenderScanline) {
             if (dot == 1) {
                 status = 0;
             }
             renderingScanline();
         } else if (scanline == SCREEN_HEIGHT && dot == 0) {
             bus.enter(PpuPhase.PICTURE_END);
-        } else if (scanline == VBLANK_SCANLINE && dot == 1) {
+        } else if (scanline == vblankScanline && dot == 1) {
             if (!vblankSuppressed) {
                 status |= STATUS_VBLANK;
             }
@@ -154,7 +163,7 @@ public class Ppu {
                 ioLatch = status | (ioLatch & 0x1F);
                 status &= ~STATUS_VBLANK;
                 secondWrite = false;
-                vblankSuppressed = scanline == VBLANK_SCANLINE && dot == 1;
+                vblankSuppressed = scanline == vblankScanline && dot == 1;
             }
             case 4 -> ioLatch = sprites.read(oamAddress);
             case 7 -> ioLatch = readData();
@@ -223,14 +232,14 @@ public class Ppu {
 
     private void advance() {
         totalDots++;
-        if (dot == ODD_FRAME_DECISION_DOT) {
-            skipLastDot = scanline == PRE_RENDER_SCANLINE && frameCount % 2 == 1 && renderingEnabled();
+        if (dot == ODD_FRAME_DECISION_DOT && region.hasShortOddFrames()) {
+            skipLastDot = scanline == preRenderScanline && frameCount % 2 == 1 && renderingEnabled();
         }
         dot += skipLastDot && dot == DOTS_PER_SCANLINE - 2 ? 2 : 1;
         if (dot == DOTS_PER_SCANLINE) {
             dot = 0;
             scanline++;
-            if (scanline == SCANLINES_PER_FRAME) {
+            if (scanline > preRenderScanline) {
                 scanline = 0;
                 frameCount++;
             }
@@ -266,7 +275,7 @@ public class Ppu {
         }
         switch (dot) {
             case SCANLINE_DETECTION_DOT -> {
-                if (scanline != PRE_RENDER_SCANLINE) {
+                if (scanline != preRenderScanline) {
                     bus.enter(PpuPhase.SCANLINE_START);
                 }
             }
@@ -280,7 +289,7 @@ public class Ppu {
             case 337 -> loadShifters();
             default -> { }
         }
-        if (scanline == PRE_RENDER_SCANLINE && dot >= 280 && dot <= 304) {
+        if (scanline == preRenderScanline && dot >= 280 && dot <= 304) {
             copyPendingBits(VERTICAL_BITS);
         }
     }
@@ -309,7 +318,7 @@ public class Ppu {
         int height = isSet(control, CONTROL_TALL_SPRITES) ? 16 : 8;
         int table = isSet(control, CONTROL_SPRITE_TABLE) ? 0x1000 : 0;
         boolean overflow = sprites.prepareLineAfter(scanline, height, table, bus);
-        if (scanline == PRE_RENDER_SCANLINE) {
+        if (scanline == preRenderScanline) {
             sprites.clearLine();
         } else if (overflow) {
             status |= STATUS_OVERFLOW;

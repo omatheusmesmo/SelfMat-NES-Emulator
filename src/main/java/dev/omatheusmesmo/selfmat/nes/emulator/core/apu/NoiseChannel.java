@@ -7,8 +7,11 @@ import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
  */
 final class NoiseChannel {
 
-    private static final int[] PERIODS = {
+    static final int[] NTSC_PERIODS = {
             4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 762, 1016, 2034, 4068
+    };
+    static final int[] PAL_PERIODS = {
+            4, 8, 14, 30, 60, 88, 118, 148, 188, 236, 354, 472, 708, 944, 1890, 3778
     };
     private static final int FEEDBACK_BIT = 14;
 
@@ -17,8 +20,15 @@ final class NoiseChannel {
 
     private int shiftRegister = 1;
     private boolean shortMode;
-    private int period = PERIODS[0];
+    private final int[] periods;
+    private int period;
     private int timer;
+
+    /** @param periods The CPU cycles between steps for each value of the register. */
+    NoiseChannel(int[] periods) {
+        this.periods = periods;
+        this.period = periods[0];
+    }
 
     LengthCounter length() {
         return length;
@@ -35,7 +45,7 @@ final class NoiseChannel {
             }
             case 2 -> {
                 shortMode = (value & 0x80) != 0;
-                period = PERIODS[value & 0x0F];
+                period = periods[value & 0x0F];
             }
             case 3 -> {
                 length.load(value);

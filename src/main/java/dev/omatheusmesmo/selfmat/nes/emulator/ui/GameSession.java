@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.Nes;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Apu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Button;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Controller;
@@ -38,14 +39,15 @@ final class GameSession {
     private volatile String failure;
 
     /**
+     * @param region The version of the console to run it on.
      * @param speaker Where the sound goes, or null for a silent preview, which never changes the saved game.
      */
-    GameSession(RomEntry rom, Speaker speaker) throws IOException {
+    GameSession(RomEntry rom, Region region, Speaker speaker) throws IOException {
         this.rom = rom;
         ICartridge cartridge = new RomLoader().loadRom(rom.path().toString());
         this.save = insertBattery(rom, cartridge, speaker != null);
         this.states = new StateSlots(rom.path(), checksum(cartridge));
-        this.nes = new Nes(cartridge);
+        this.nes = new Nes(cartridge, region);
         this.cheats = new CheatList(rom.path());
         nes.setCheats(speaker == null ? List.of() : cheats.inUse());
         this.speaker = speaker;
@@ -55,6 +57,10 @@ final class GameSession {
 
     RomEntry rom() {
         return rom;
+    }
+
+    Region region() {
+        return nes.region();
     }
 
     /** @return Why the emulation stopped, or null while it is fine. */
