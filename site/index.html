@@ -12,7 +12,9 @@
 <meta property="og:url" content="https://omatheusmesmo.github.io/selfmat-nes/">
 <meta property="og:image" content="https://omatheusmesmo.github.io/selfmat-nes/img/card.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="icon.png">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="icon.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icon.png">
 <link rel="preload" href="recursive-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face { font-family: Recursive; font-weight: 300 1000; font-display: swap; src: url(recursive-latin.woff2) format("woff2"); }
@@ -124,7 +126,16 @@ td { font-variant-numeric: tabular-nums; }
 
 /* Get it */
 .get { display: grid; gap: 30px; }
+.get > * { min-width: 0; }
 .get p { margin: 0; }
+.get h3 { margin-top: 22px; }
+.commands { display: grid; gap: 12px 20px; max-width: 1040px; margin: 0; }
+.commands dt { color: var(--text); font-weight: 620; }
+.commands dt:not(:first-child) { margin-top: 14px; }
+.commands dd { margin: 0; display: flex; align-items: center; gap: 10px; padding-right: 10px; border-radius: 10px; background: var(--panel); }
+.commands pre { flex: 1; min-width: 0; max-width: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.copy { min-width: 80px; cursor: pointer; padding: 9px 13px; border-radius: 8px; border: 1px solid var(--line); background: var(--ground); color: var(--soft); font: 560 .92rem/1.3 Recursive; font-variation-settings: "MONO" 0, "CASL" .4; }
+.copy:hover { border-color: var(--dim); color: var(--text); }
 pre { overflow-x: auto; padding: 20px 22px; border-radius: 10px; background: var(--panel); color: var(--text); font: 480 .98rem/1.7 Recursive; font-variation-settings: "MONO" 1, "CASL" .3; max-width: 860px; }
 
 footer { padding-bottom: 64px; margin-top: clamp(80px, 12vw, 160px); border-top: 1px solid var(--line); padding-top: 56px !important; }
@@ -238,13 +249,28 @@ footer .small { color: var(--dim); font-size: .95rem; margin-top: 34px; }
 
 <section class="get" id="get">
   <h2>Get the emulator</h2>
+  <p>One command downloads it, checks it and puts it in your applications menu, where it can also open your games with a double click. It asks for no password.</p>
+  <dl class="commands">
+    <dt>Linux and macOS, in a terminal</dt>
+    <dd><pre>curl -fsSL https://omatheusmesmo.github.io/selfmat-nes/install.sh | sh</pre></dd>
+    <dt>Windows, in PowerShell</dt>
+    <dd><pre>irm https://omatheusmesmo.github.io/selfmat-nes/install.ps1 | iex</pre></dd>
+  </dl>
+  <p>The same command updates it. To see what they do first, read <a href="install.sh">install.sh</a> or <a href="install.ps1">install.ps1</a>.</p>
+  <h3>Taking it out</h3>
+  <p>On Windows it is in the list of installed apps. On Linux and macOS there is a command too. Your games, saves and settings stay where they are.</p>
+  <dl class="commands">
+    <dt>Linux and macOS</dt>
+    <dd><pre>curl -fsSL https://omatheusmesmo.github.io/selfmat-nes/install.sh | sh -s -- --uninstall</pre></dd>
+  </dl>
+  <h3>Without installing</h3>
   <p id="state">Experimental means that it starts, but few people have played on that system yet.</p>
   <div class="scroll"><table>
     <thead><tr><th scope="col">System</th><th scope="col">You also need</th><th scope="col">State</th></tr></thead>
     <tbody>
-      <tr><th scope="row"><a href="https://github.com/omatheusmesmo/selfmat-nes/releases/latest" data-package="linux-x64">Linux x64</a></th><td>SDL3, from your distribution</td><td>Where it is developed</td></tr>
+      <tr><th scope="row"><a href="https://github.com/omatheusmesmo/selfmat-nes/releases/latest" data-package="linux-x64">Linux x64</a></th><td>Nothing</td><td>Where it is developed</td></tr>
       <tr><th scope="row"><a href="https://github.com/omatheusmesmo/selfmat-nes/releases/latest" data-package="windows-x64">Windows x64</a></th><td>Nothing</td><td>Experimental</td></tr>
-      <tr><th scope="row"><a href="https://github.com/omatheusmesmo/selfmat-nes/releases/latest" data-package="macos-arm64">macOS on Apple silicon</a></th><td><code>brew install sdl3</code></td><td>Experimental, without filters</td></tr>
+      <tr><th scope="row"><a href="https://github.com/omatheusmesmo/selfmat-nes/releases/latest" data-package="macos-arm64">macOS on Apple silicon</a></th><td>Nothing</td><td>Experimental, without filters</td></tr>
       <tr><th scope="row"><a href="https://github.com/omatheusmesmo/selfmat-nes/releases/latest" data-package=".jar">Any system with Java 25</a></th><td>SDL3</td><td>The same emulator, as a jar</td></tr>
     </tbody>
   </table></div>
@@ -451,6 +477,20 @@ async function startScreen() {
   go();
 }
 startScreen().catch(error => console.warn("The filters are not available:", error));
+
+/* A button to copy each command. */
+for (const command of document.querySelectorAll(".commands pre")) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "copy";
+  button.textContent = "Copy";
+  button.addEventListener("click", async () => {
+    await navigator.clipboard.writeText(command.textContent);
+    button.textContent = "Copied";
+    setTimeout(() => button.textContent = "Copy", 2000);
+  });
+  command.after(button);
+}
 
 /* Links that go straight to the packages of the latest release. Without an answer, they go to its page. */
 async function offerPackages() {

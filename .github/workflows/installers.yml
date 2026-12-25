@@ -1,0 +1,148 @@
+name: Installers
+
+# Installs the latest release with the scripts of the web page, uses it and takes it out, on each system.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/installers.yml
+      - site/install.sh
+      - site/install.ps1
+      - site/uninstall.ps1
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installers-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ROM: src/test/resources/nestest/nestest.nes
+  SECONDS_TO_WAIT: 8
+
+jobs:
+  unix:
+    name: install on ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: linux
+            runner: ubuntu-latest
+            container: debian:13
+          - system: macos
+            runner: macos-latest
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Get what the test needs
+        if: matrix.system == 'linux'
+        run: |
+          apt-get -qq update
+          apt-get -qq install -y curl ca-certificates desktop-file-utils libsdl3-0 xdg-utils > /dev/null
+
+      - name: Get SDL3, which the first release does not carry
+        if: matrix.system == 'macos'
+        run: brew install --quiet sdl3
+
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Install, and install again
+        run: |
+          echo "SELFMAT_NES_SITE=file://$PWD/site" >> "$GITHUB_ENV"
+          export SELFMAT_NES_SITE="file://$PWD/site"
+          mkdir -p ~/.config/selfmat-nes
+          echo 'sound.volume=50' > ~/.config/selfmat-nes/settings.properties
+          sh < site/install.sh
+          sh < site/install.sh
+
+      - name: Open a game with the installed command
+        run: tools/try-start.sh ~/.local/bin/selfmat-nes "$ROM"
+
+      - name: Look at the menu entry
+        if: matrix.system == 'linux'
+        run: |
+          desktop-file-validate ~/.local/share/applications/selfmat-nes.desktop
+          test "$(XDG_CURRENT_DESKTOP=test xdg-mime query default application/x-nes-rom)" = selfmat-nes.desktop
+
+      - name: Look at the application
+        if: matrix.system == 'macos'
+        run: |
+          app=~/Applications/SelfMat\ NES.app
+          plutil -lint "$app/Contents/Info.plist"
+          codesign --verify --deep --verbose "$app"
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy open -g "$app"
+          sleep 5
+          pgrep -fl 'SelfMat NES.app/Contents/MacOS/selfmat-nes'
+          pkill -f 'SelfMat NES.app/Contents/MacOS/selfmat-nes'
+
+      - name: Take it out
+        run: |
+          sh -s -- --uninstall < site/install.sh
+          for gone in ~/.local/bin/selfmat-nes ~/.local/share/selfmat-nes ~/.local/share/applications/selfmat-nes.desktop \
+              ~/.local/share/icons/hicolor/192x192/apps/selfmat-nes.png ~/Applications/SelfMat\ NES.app; do
+            if [ -e "$gone" ] || [ -L "$gone" ]; then echo "$gone is still there"; exit 1; fi
+          done
+          grep volume ~/.config/selfmat-nes/settings.properties
+          sh -s -- --uninstall --settings < site/install.sh
+          test ! -e ~/.config/selfmat-nes
+
+  windows:
+    name: install on windows with ${{ matrix.shell }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      SELFMAT_NES_SITE: http://localhost:8000
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Install, and install again
+        shell: bash
+        run: |
+          python -m http.server 8000 -d site > /dev/null 2>&1 &
+          sleep 3
+          for time in first second; do
+            ${{ matrix.shell }} -NoProfile -Command '$ErrorActionPreference = "Stop"; irm http://localhost:8000/install.ps1 | iex'
+          done
+
+      - name: Look at the shortcuts and the list of apps
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $program = "$env:LOCALAPPDATA\Programs\SelfMat NES\selfmat-nes.exe"
+          foreach ($place in 'Programs', 'Desktop') {
+            $file = Join-Path ([Environment]::GetFolderPath($place)) 'SelfMat NES.lnk'
+            if (-not (Test-Path $file)) { throw "$file is missing" }
+            $target = (New-Object -ComObject WScript.Shell).CreateShortcut($file).TargetPath
+            if ($target -ne $program) { throw "$file goes to $target" }
+          }
+          Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SelfMatNES | Format-List Display*, Uninstall*, EstimatedSize
+          $command = (Get-Item HKCU:\Software\Classes\SelfMatNES.Game\shell\open\command).GetValue('')
+          if ($command -ne "`"$program`" `"%1`"") { throw "Games open with $command" }
+
+      - name: Open a game with the installed program
+        shell: bash
+        run: tools/try-start.sh "$(cygpath "$LOCALAPPDATA")/Programs/SelfMat NES/selfmat-nes.exe" "$ROM"
+
+      - name: Take it out from the list of apps
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SelfMatNES'
+          cmd /c (Get-ItemProperty $entry).UninstallString
+          if ($LASTEXITCODE -ne 0) { throw 'The uninstaller failed' }
+          $left = @("$env:LOCALAPPDATA\Programs\SelfMat NES", $entry, 'HKCU:\Software\Classes\SelfMatNES.Game',
+            (Join-Path ([Environment]::GetFolderPath('Programs')) 'SelfMat NES.lnk'),
+            (Join-Path ([Environment]::GetFolderPath('Desktop')) 'SelfMat NES.lnk')) | Where-Object { Test-Path $_ }
+          if ($left) { throw "Still there: $left" }
