@@ -38,6 +38,7 @@ final class GameMenus {
                 .add("Volume", () -> settings.muted() ? "Muted" : settings.volume() + "%", app::toggleMute, app::changeVolume)
                 .add("CRT screen", this::crtState, () -> settings.setCrt(!settings.crt()))
                 .add("Fullscreen", window::toggleFullscreen)
+                .add("Console", () -> app.session().region().name(), app::changeRegion)
                 .add("Restart game", app::restart)
                 .add("Back to library", app::leaveGame);
     }

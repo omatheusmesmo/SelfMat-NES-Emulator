@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.core.memory;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Apu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.cheat.CheatDevice;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Controller;
@@ -47,7 +48,7 @@ public class Bus {
     private final byte[] cpuRam = new byte[RAM_SIZE];
     private final ICartridge cartridge; // Now uses the interface
     private final Ppu ppu;
-    private final Apu apu = new Apu(this::fetchDmcSample);
+    private final Apu apu;
     private final Controller controller1;
     private final Controller controller2;
 
@@ -62,6 +63,11 @@ public class Bus {
     }
 
     public Bus(ICartridge cartridge, Ppu ppu, Controller controller1, Controller controller2) {
+        this(cartridge, ppu, controller1, controller2, new Apu.Timing(Region.NTSC));
+    }
+
+    public Bus(ICartridge cartridge, Ppu ppu, Controller controller1, Controller controller2, Apu.Timing timing) {
+        this.apu = new Apu(this::fetchDmcSample, timing);
         this.cartridge = java.util.Objects.requireNonNull(cartridge, "Cartridge cannot be null");
         this.ppu = java.util.Objects.requireNonNull(ppu, "PPU cannot be null");
         this.controller1 = java.util.Objects.requireNonNull(controller1, "Controller 1 cannot be null");

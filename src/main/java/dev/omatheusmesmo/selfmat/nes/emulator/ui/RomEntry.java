@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.MapperManager;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.NESFileHeader;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.RomFile;
@@ -8,16 +9,25 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * A ROM file in the library, described by its header.
  */
-record RomEntry(Path path, String title, int mapper, int prgKilobytes, int chrKilobytes, boolean battery) {
+record RomEntry(Path path, String title, int mapper, int prgKilobytes, int chrKilobytes, boolean battery,
+                Region region) {
 
     private static final int HEADER_BYTES = 16;
+    private static final Pattern TAGS = Pattern.compile("[(\\[]([^)\\]]*)[)\\]]");
+    private static final Set<String> PAL_PLACES = Set.of("E", "Europe", "PAL", "A", "Australia", "France", "Germany",
+            "Italy", "Spain", "Sweden", "Scandinavia", "United Kingdom", "UK", "Netherlands");
+    private static final Set<String> NTSC_PLACES = Set.of("U", "USA", "J", "Japan", "World", "NTSC");
     private static final Map<Integer, String> BOARDS = Map.ofEntries(
             Map.entry(0, "NROM"), Map.entry(1, "MMC1"), Map.entry(2, "UxROM"), Map.entry(3, "CNROM"),
             Map.entry(4, "MMC3"), Map.entry(5, "MMC5"), Map.entry(7, "AxROM"), Map.entry(9, "MMC2"), Map.entry(10, "MMC4"),
@@ -43,7 +53,8 @@ record RomEntry(Path path, String title, int mapper, int prgKilobytes, int chrKi
                 return Optional.empty();
             }
             return Optional.of(new RomEntry(path, titleOf(path), header.getMapperNumber(),
-                    header.getPrgRomSize(), header.getChrRomSize(), header.usesBattery()));
+                    header.getPrgRomSize(), header.getChrRomSize(), header.usesBattery(),
+                    header.getRegion().orElseGet(() -> regionOf(path))));
         } catch (IOException | IllegalArgumentException e) {
             return Optional.empty();
         }
@@ -55,6 +66,17 @@ record RomEntry(Path path, String title, int mapper, int prgKilobytes, int chrKi
 
     String board() {
         return BOARDS.getOrDefault(mapper, "Mapper " + mapper);
+    }
+
+    /**
+     * Guesses the version of the console from the tags of a file name, since most headers do not tell it. A game sold
+     * everywhere was made for NTSC.
+     */
+    static Region regionOf(Path path) {
+        Set<String> places = TAGS.matcher(path.getFileName().toString()).results()
+                .flatMap(tag -> Arrays.stream(tag.group(1).split(", *"))).collect(Collectors.toSet());
+        boolean european = places.stream().anyMatch(PAL_PLACES::contains);
+        return european && places.stream().noneMatch(NTSC_PLACES::contains) ? Region.PAL : Region.NTSC;
     }
 
     /**

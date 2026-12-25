@@ -10,8 +10,11 @@ import java.util.function.IntUnaryOperator;
  */
 final class DmcChannel {
 
-    private static final int[] PERIODS = {
+    static final int[] NTSC_PERIODS = {
             428, 380, 340, 320, 286, 254, 226, 214, 190, 160, 142, 128, 106, 84, 72, 54
+    };
+    static final int[] PAL_PERIODS = {
+            398, 354, 316, 298, 276, 236, 210, 198, 176, 148, 132, 118, 98, 78, 66, 50
     };
     private static final int MAX_LEVEL = 127;
     private static final int BITS_PER_SAMPLE_BYTE = 8;
@@ -21,8 +24,9 @@ final class DmcChannel {
     private boolean irqEnabled;
     private boolean irqPending;
     private boolean loop;
-    private int period = PERIODS[0];
-    private int timer = PERIODS[0] - 1;
+    private final int[] periods;
+    private int period;
+    private int timer;
     private int level;
 
     private int sampleAddress = 0xC000;
@@ -39,8 +43,11 @@ final class DmcChannel {
     /**
      * @param memoryReader Fetches a byte of CPU memory, halting the CPU while it does.
      */
-    DmcChannel(IntUnaryOperator memoryReader) {
+    DmcChannel(IntUnaryOperator memoryReader, int[] periods) {
         this.memoryReader = memoryReader;
+        this.periods = periods;
+        this.period = periods[0];
+        this.timer = period - 1;
     }
 
     /**
@@ -52,7 +59,7 @@ final class DmcChannel {
                 irqEnabled = (value & 0x80) != 0;
                 irqPending &= irqEnabled;
                 loop = (value & 0x40) != 0;
-                period = PERIODS[value & 0x0F];
+                period = periods[value & 0x0F];
             }
             case 1 -> level = value & MAX_LEVEL;
             case 2 -> sampleAddress = 0xC000 + value * 64;

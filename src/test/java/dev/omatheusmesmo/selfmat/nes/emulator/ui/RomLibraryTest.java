@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -9,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -99,6 +102,30 @@ class RomLibraryTest {
     void cleansTitles() {
         assertEquals("Super Game 2", RomEntry.titleOf(Path.of("Super_Game 2 (USA) [!].nes")));
         assertEquals("[!]", RomEntry.titleOf(Path.of("[!].nes")));
+    }
+
+    @Test
+    @DisplayName("European names mean a PAL console, unless the game was also sold elsewhere")
+    void guessesRegion() {
+        for (String name : List.of("Game (E).nes", "Game (Europe) (Rev 1).nes", "Game (France, Germany).nes", "Game [PAL].zip")) {
+            assertEquals(Region.PAL, RomEntry.regionOf(Path.of(name)), name);
+        }
+        for (String name : List.of("Game.nes", "Game (U).nes", "Game (USA, Europe).nes", "Europe.nes", "Game (E-Rated).nes")) {
+            assertEquals(Region.NTSC, RomEntry.regionOf(Path.of(name)), name);
+        }
+    }
+
+    @Test
+    @DisplayName("a file with an impossible size in its header does not hide the other games")
+    void skipsImpossibleSizes() throws IOException {
+        byte[] header = Files.readAllBytes(rom("good.nes", 0));
+        header[4] = (byte) 0xFF;
+        header[7] = 0x08;
+        header[9] = 0x0F;
+        Files.write(folder.resolve("bad.nes"), header);
+
+        assertEquals(Optional.empty(), RomEntry.read(folder.resolve("bad.nes")));
+        assertTrue(RomEntry.read(folder.resolve("good.nes")).isPresent());
     }
 
     private Path rom(String name, int mapper) throws IOException {
