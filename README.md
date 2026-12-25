@@ -189,6 +189,8 @@ java -cp target/classes tools/Benchmark.java path/to/game.nes
 
 There is no UI toolkit and no JNI: the interface is drawn by Java, which calls SDL3 through the Foreign Function & Memory API. The video filters are shaders that run on the GPU, and the emulator shows a plain picture where SDL has no GPU renderer.
 
+The [web page](site) runs those same shaders in the browser. `tools/build-site.sh` puts it together in `target/site`.
+
 The font atlas and the compiled shaders are committed under `src/main/resources/ui`. After changing the font or `tools/shaders`, rebuild them with `tools/build-ui-assets.py`, which needs Pillow and `glslc`. The font is [Recursive](https://www.recursive.design/), under the SIL Open Font License.
 
 ### What works

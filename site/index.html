@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SelfMat NES, an accurate NES emulator in Java</title>
+<meta name="description" content="A NES emulator for Linux, Windows and macOS that passes all 147 tests of AccuracyCoin. Rewind, save states, eight video filters and online play. Free and open source.">
+<meta name="theme-color" content="#15111d">
+<meta property="og:type" content="website">
+<meta property="og:title" content="SelfMat NES">
+<meta property="og:description" content="Your NES games, the way the console drew them. An accurate emulator, written in Java.">
+<meta property="og:url" content="https://omatheusmesmo.github.io/SelfMat-NES-Emulator/">
+<meta property="og:image" content="https://omatheusmesmo.github.io/SelfMat-NES-Emulator/img/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png">
+<link rel="preload" href="recursive-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: Recursive; font-weight: 300 1000; font-display: swap; src: url(recursive-latin.woff2) format("woff2"); }
+:root {
+  --ground: #15111d; --panel: #211a2c; --line: #3d3350; --text: #eceeec; --soft: #c9c0d6; --dim: #a79db8;
+  --cream: #e4c490; --coral: #ec6a64; --violet: #b062ec; --mint: #98e2b4;
+  --glow: 80 60 110; --gutter: 0px; --edge: clamp(20px, 5vw, 72px);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--ground); scroll-behavior: smooth; scroll-padding-top: 32px; }
+body { color: var(--soft); font: 400 1.0625rem/1.65 Recursive, system-ui, sans-serif; font-variation-settings: "MONO" 0, "CASL" .4; padding-left: var(--gutter); overflow-x: hidden; }
+a { color: var(--cream); text-underline-offset: .2em; text-decoration-thickness: 1px; }
+a:hover { color: var(--text); }
+:focus-visible { outline: 3px solid var(--mint); outline-offset: 3px; }
+h2, h3 { color: var(--text); font-variation-settings: "MONO" 0, "CASL" .8; text-wrap: balance; }
+h2 { font-size: clamp(2rem, 1.2rem + 3vw, 3.5rem); line-height: 1.06; font-weight: 820; letter-spacing: -.025em; }
+h3 { font-size: 1.3rem; line-height: 1.25; font-weight: 720; }
+p { max-width: 62ch; text-wrap: pretty; }
+img { display: block; max-width: 100%; height: auto; }
+main > section, footer { padding: clamp(72px, 11vw, 150px) var(--edge) 0; max-width: 1440px; margin-inline: auto; }
+.cream { fill: var(--cream); } .coral { fill: var(--coral); } .violet { fill: var(--violet); } .text { fill: var(--text); } .mint { fill: var(--mint); }
+
+/* The ruler: a frame of the console has 262 lines, and so does this page. */
+#ruler { display: none; }
+@media (min-width: 1180px) {
+  :root { --gutter: 64px; }
+  #ruler { display: block; position: fixed; inset: 0 auto 0 0; width: 64px; border-right: 1px solid var(--line);
+    background: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px calc(100vh / 65.5)) 0 0 / 10px 100% no-repeat; }
+  #beam { position: absolute; left: 0; top: 0; width: 100%; height: 2px; background: var(--coral); }
+  #beam span { position: absolute; right: 8px; bottom: 5px; color: var(--text); font: 600 .8rem/1 Recursive; font-variation-settings: "MONO" 1, "CASL" 0; }
+}
+
+/* First screen */
+.hero { padding-top: clamp(24px, 3.4vw, 52px) !important; }
+h1 { display: flex; flex-wrap: wrap; gap: clamp(10px, 1.6vw, 24px) 4.76%; }
+h1 .family { width: 65.5%; } h1 .console { width: 27.4%; }
+h1 svg { display: block; height: auto; }
+h1 path { animation: scan 90ms steps(28) both; animation-delay: calc(120ms + var(--row) * 90ms); }
+h1 .console path { animation-delay: calc(165ms + var(--row) * 90ms); }
+@keyframes scan { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.stage { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(28px, 5vw, 84px); margin-top: clamp(28px, 4vw, 60px); align-items: center; }
+.pitch h2 { font-size: clamp(2.1rem, 1.1rem + 3.1vw, 3.6rem); }
+.pitch p { margin-top: 22px; font-size: 1.15rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; margin-top: 32px; }
+.button { display: inline-block; padding: 15px 24px; border-radius: 10px; background: var(--coral); color: #1d0c12; font-weight: 760; text-decoration: none; }
+.button:hover { background: var(--cream); color: #1d0c12; }
+.after { margin-top: 14px; font-size: .95rem !important; color: var(--dim); }
+.tv { position: relative; aspect-ratio: 292.57 / 240; border-radius: 12px; background: #000; box-shadow: 0 0 110px 6px rgb(var(--glow) / .5); transition: box-shadow .5s linear; }
+.tv canvas, .tv img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 12px; }
+.tv img { image-rendering: pixelated; }
+fieldset { border: 0; padding: 0; margin-top: 20px; min-width: 0; }
+legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.filters label { cursor: pointer; }
+.filters input { position: absolute; opacity: 0; }
+.filters span, #pause { display: block; padding: 8px 13px; border-radius: 8px; border: 1px solid var(--line); background: var(--ground); color: var(--soft); font: 560 .92rem/1.3 Recursive; font-variation-settings: "MONO" 0, "CASL" .4; }
+.filters label:hover span, #pause:hover { border-color: var(--dim); color: var(--text); }
+.filters input:checked + span { background: var(--cream); border-color: var(--cream); color: #241804; }
+.filters input:focus-visible + span { outline: 3px solid var(--mint); outline-offset: 3px; }
+.under { display: flex; gap: 24px; align-items: center; margin-top: 16px; }
+.under .credit { margin: 0; flex: 1; }
+#pause { cursor: pointer; min-width: 5.2em; }
+#pause[hidden] { display: none; }
+.credit { margin-top: 14px; font-size: .92rem; line-height: 1.5; color: var(--dim); }
+
+/* 147 */
+.proof { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 40px clamp(28px, 5vw, 84px); align-items: end; }
+.proof p { margin-top: 22px; }
+.digits { width: min(100%, 330px); display: block; margin-bottom: 30px; }
+#tests { display: grid; grid-template-columns: repeat(21, 1fr); gap: clamp(3px, .5vw, 7px); }
+#tests i { aspect-ratio: 1; background: var(--mint); }
+.waiting #tests i { background: var(--panel); }
+#tests i { transition: background-color 0s calc(var(--n) * 9ms); }
+
+/* Start */
+.start p { margin-top: 22px; }
+.track { display: flex; margin-top: 112px; height: 74px; }
+.track div { position: relative; min-width: 4px; }
+.track span { position: absolute; left: 0; top: 100%; padding-top: 12px; font-size: .95rem; line-height: 1.35; color: var(--soft); white-space: nowrap; }
+.track b { display: block; color: var(--text); font-size: 1.15rem; font-weight: 720; }
+.track .up span { top: auto; bottom: 100%; padding: 0 0 10px; }
+.start table { margin-top: 118px; }
+table { border-collapse: collapse; width: 100%; max-width: 860px; }
+th, td { text-align: left; padding: 14px 20px 14px 0; border-top: 1px solid var(--line); vertical-align: top; }
+thead td { border: 0; }
+thead th { border: 0; color: var(--dim); font-weight: 500; }
+tbody th { color: var(--text); font-weight: 620; }
+td { font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+
+/* Playing */
+.play .top { max-width: 900px; }
+.pair { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: clamp(28px, 5vw, 76px); align-items: center; margin-top: clamp(48px, 6vw, 84px); }
+.pair.other { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); }
+.pair.other .words { order: -1; }
+.pair img { border-radius: 12px; border: 1px solid var(--line); }
+.words > * + * { margin-top: 12px; }
+.words h3:not(:first-child) { margin-top: 32px; }
+
+/* Get it */
+.get { display: grid; gap: 30px; }
+.get p { margin: 0; }
+pre { overflow-x: auto; padding: 20px 22px; border-radius: 10px; background: var(--panel); color: var(--text); font: 480 .98rem/1.7 Recursive; font-variation-settings: "MONO" 1, "CASL" .3; max-width: 860px; }
+
+footer { padding-bottom: 64px; margin-top: clamp(80px, 12vw, 160px); border-top: 1px solid var(--line); padding-top: 56px !important; }
+footer h2 { font-size: 1.6rem; letter-spacing: -.01em; }
+footer p { margin-top: 14px; }
+footer .small { color: var(--dim); font-size: .95rem; margin-top: 34px; }
+
+@media (max-width: 860px) {
+  h1 .family, h1 .console { width: 100%; } h1 .console { width: 41.8%; }
+  .stage, .proof, .pair, .pair.other { grid-template-columns: minmax(0, 1fr); }
+  .pair.other .words { order: 0; }
+  .track { flex-direction: column; height: auto; gap: 0; margin-top: 34px; }
+  .track div { width: auto !important; flex: none !important; padding: 12px 0 12px 18px; background: none !important; border-left: 10px solid var(--c); }
+  .track span, .track .up span { position: static; padding: 0; white-space: normal; text-align: left !important; }
+  .start table { margin-top: 44px; }
+  th, td { padding-right: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  h1 path { animation: none; }
+  #tests i, .tv { transition: none; }
+}
+</style>
+</head>
+<body>
+<div id="ruler" aria-hidden="true"><div id="beam"><span>0</span></div></div>
+<main>
+<section class="hero">
+  <h1 aria-label="SelfMat NES"><svg class="family" viewBox="0 0 55 7" shape-rendering="crispEdges" aria-hidden="true"><path class="cream" style="--row:0" d="M1 0h5v1.03h-5zM8 0h7v1.03h-7zM16 0h3v1.03h-3zM24 0h7v1.03h-7zM32 0h2v1.03h-2zM37 0h2v1.03h-2zM41 0h5v1.03h-5zM48 0h7v1.03h-7z"/><path class="cream" style="--row:1" d="M0 1h3v1.03h-3zM4 1h3v1.03h-3zM8 1h3v1.03h-3zM16 1h3v1.03h-3zM24 1h3v1.03h-3zM32 1h3v1.03h-3zM36 1h3v1.03h-3zM40 1h3v1.03h-3zM44 1h3v1.03h-3zM48 1h7v1.03h-7z"/><path class="cream" style="--row:2" d="M0 2h3v1.03h-3zM8 2h3v1.03h-3zM16 2h3v1.03h-3zM24 2h3v1.03h-3zM32 2h7v1.03h-7zM40 2h3v1.03h-3zM44 2h3v1.03h-3zM50 2h3v1.03h-3z"/><path class="coral" style="--row:3" d="M1 3h5v1.03h-5zM8 3h6v1.03h-6zM16 3h3v1.03h-3zM24 3h6v1.03h-6zM32 3h7v1.03h-7zM40 3h7v1.03h-7zM50 3h3v1.03h-3z"/><path class="coral" style="--row:4" d="M4 4h3v1.03h-3zM8 4h3v1.03h-3zM16 4h3v1.03h-3zM24 4h3v1.03h-3zM32 4h2v1.03h-2zM35 4h1v1.03h-1zM37 4h2v1.03h-2zM40 4h3v1.03h-3zM44 4h3v1.03h-3zM50 4h3v1.03h-3z"/><path class="violet" style="--row:5" d="M0 5h3v1.03h-3zM4 5h3v1.03h-3zM8 5h3v1.03h-3zM16 5h3v1.03h-3zM24 5h3v1.03h-3zM32 5h2v1.03h-2zM37 5h2v1.03h-2zM40 5h3v1.03h-3zM44 5h3v1.03h-3zM50 5h3v1.03h-3z"/><path class="violet" style="--row:6" d="M1 6h5v1h-5zM8 6h7v1h-7zM16 6h7v1h-7zM24 6h3v1h-3zM32 6h2v1h-2zM37 6h2v1h-2zM40 6h3v1h-3zM44 6h3v1h-3zM50 6h3v1h-3z"/></svg><svg class="console" viewBox="0 0 23 7" shape-rendering="crispEdges" aria-hidden="true"><path class="text" style="--row:0" d="M0 0h2v1.03h-2zM5 0h2v1.03h-2zM8 0h7v1.03h-7zM17 0h5v1.03h-5z"/><path class="text" style="--row:1" d="M0 1h3v1.03h-3zM5 1h2v1.03h-2zM8 1h3v1.03h-3zM16 1h3v1.03h-3zM20 1h3v1.03h-3z"/><path class="text" style="--row:2" d="M0 2h4v1.03h-4zM5 2h2v1.03h-2zM8 2h3v1.03h-3zM16 2h3v1.03h-3z"/><path class="text" style="--row:3" d="M0 3h7v1.03h-7zM8 3h6v1.03h-6zM17 3h5v1.03h-5z"/><path class="text" style="--row:4" d="M0 4h2v1.03h-2zM3 4h4v1.03h-4zM8 4h3v1.03h-3zM20 4h3v1.03h-3z"/><path class="text" style="--row:5" d="M0 5h2v1.03h-2zM4 5h3v1.03h-3zM8 5h3v1.03h-3zM16 5h3v1.03h-3zM20 5h3v1.03h-3z"/><path class="text" style="--row:6" d="M0 6h2v1h-2zM5 6h2v1h-2zM8 6h7v1h-7zM17 6h5v1h-5z"/></svg></h1>
+  <div class="stage">
+    <div class="pitch">
+      <h2>Your NES games, the way the console drew them.</h2>
+      <p>SelfMat NES is a free emulator for Linux, Windows and macOS. It behaves like the real machine down to single clock cycles, and it is written in Java.</p>
+      <div class="actions"><a class="button" id="download" href="#get">Get the emulator</a><a href="https://github.com/omatheusmesmo/SelfMat-NES-Emulator">Source on GitHub</a></div>
+      <p class="after" id="version"></p>
+    </div>
+    <div>
+      <div class="tv" id="tv"><img src="img/gameplay.png" width="256" height="240" alt="A ship flying over a space station in the game BladeBuster"></div>
+      <fieldset hidden id="picker"><legend>Video filter</legend>
+        <div class="filters" id="filters"></div>
+      </fieldset>
+      <div class="under"><p class="credit">The filters above are the ones in the emulator, running in your browser. The game is <em>BladeBuster</em>, free homebrew by HLC Project.</p><button type="button" id="pause" hidden>Pause</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="proof" id="proof">
+  <div>
+    <svg class="digits" viewBox="0 0 23 7" shape-rendering="crispEdges" aria-hidden="true"><path class="mint" style="--row:0" d="M2 0h3v1.03h-3zM11 0h4v1.03h-4zM16 0h7v1.03h-7z"/><path class="mint" style="--row:1" d="M1 1h4v1.03h-4zM10 1h2v1.03h-2zM13 1h2v1.03h-2zM16 1h2v1.03h-2zM21 1h2v1.03h-2z"/><path class="mint" style="--row:2" d="M2 2h3v1.03h-3zM9 2h2v1.03h-2zM13 2h2v1.03h-2zM20 2h2v1.03h-2z"/><path class="mint" style="--row:3" d="M2 3h3v1.03h-3zM8 3h2v1.03h-2zM13 3h2v1.03h-2zM19 3h2v1.03h-2z"/><path class="mint" style="--row:4" d="M2 4h3v1.03h-3zM8 4h7v1.03h-7zM18 4h2v1.03h-2z"/><path class="mint" style="--row:5" d="M2 5h3v1.03h-3zM13 5h2v1.03h-2zM18 5h2v1.03h-2z"/><path class="mint" style="--row:6" d="M0 6h7v1h-7zM13 6h2v1h-2zM18 6h2v1h-2z"/></svg>
+    <h2>Every answer matches the real console.</h2>
+    <p><a href="https://github.com/100thCoin/AccuracyCoin">AccuracyCoin</a> is a cartridge that examines the machine it runs on: what a sprite does to memory while the picture is being drawn, which cycle the sound chip steals from the processor, what is left on a wire that nobody uses. SelfMat NES passes every test in it.</p>
+    <p>Games depended on those details, often without knowing it.</p>
+  </div>
+  <div id="tests" role="img" aria-label="147 of 147 tests passed"></div>
+</section>
+
+<section class="start">
+  <h2>Java starts in 3 milliseconds. The rest is your graphics card waking up.</h2>
+  <p>GraalVM compiles the emulator into an executable that does not need Java. From launch to the first picture, it takes less than a tenth of a second.</p>
+  <div class="track" role="img" aria-label="Java is running at 3 milliseconds, the window exists at 7, the graphics driver is ready at 58 and the first picture is on screen at 76.">
+    <div class="up" style="flex:3.2;--c:var(--cream);background:var(--cream)"><span><b>3 ms</b>Java is running</span></div>
+    <div style="flex:3.9;--c:var(--coral);background:var(--coral)"><span><b>7 ms</b>The window exists</span></div>
+    <div class="up" style="flex:50.6;--c:var(--line);background:var(--line)"><span style="left:auto;right:0;text-align:right"><b>58 ms</b>The graphics driver is ready</span></div>
+    <div style="flex:18.4;--c:var(--violet);background:var(--violet)"><span style="left:auto;right:0;text-align:right"><b>76 ms</b>First picture</span></div>
+  </div>
+  <div class="scroll"><table>
+    <thead><tr><td></td><th scope="col">Executable</th><th scope="col">On the Java runtime</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">First picture</th><td>76 to 90 ms</td><td>680 to 700 ms</td></tr>
+      <tr><th scope="row">Memory while playing</th><td>104 MB</td><td>180 MB</td></tr>
+      <tr><th scope="row">Top speed, against the console</th><td>3.9 to 4.8 times</td><td>5.8 to 7.2 times</td></tr>
+    </tbody>
+  </table></div>
+  <p class="credit">Measured on a Ryzen 5 5600GT with Linux. The <a href="https://github.com/omatheusmesmo/SelfMat-NES-Emulator#benchmark">README</a> says how.</p>
+</section>
+
+<section class="play">
+  <div class="top"><h2>Open a folder. Pick up a controller.</h2></div>
+  <div class="pair">
+    <img src="img/library.webp" width="1280" height="800" loading="lazy" alt="The game library, where the selected game plays behind the list">
+    <div class="words">
+      <h3>The library plays itself</h3><p>Stop on a game and it starts to run behind the list. Press Enter to take over. Games can stay in their zip files.</p>
+      <h3>Controllers come and go</h3><p>Connect one or two at any time, change every button and hold one for turbo. The mouse is the light gun.</p>
+      <h3>With a friend, far away</h3><p>Share a game with another computer. Only the buttons travel, so it asks little of the connection.</p>
+    </div>
+  </div>
+  <div class="pair other">
+    <img src="img/save-states.webp" width="1280" height="800" loading="lazy" alt="The menu of save states, each with a picture of its moment">
+    <div class="words">
+      <h3>Missed the jump? Go back</h3><p>Hold a button to rewind. Save any moment and find it by its picture, or skip the slow parts at 2, 4 or 8 times the speed.</p>
+      <h3>Cartridges, disks and cheats</h3><p>More than 60 kinds of cartridge board, the Famicom Disk System, games from America, Japan and Europe, and Game Genie codes.</p>
+    </div>
+  </div>
+  <div class="pair">
+    <img src="img/debugger.webp" width="1280" height="800" loading="lazy" alt="The debugger with the program, the registers and the memory around the picture">
+    <div class="words">
+      <h3>Stop time and look inside</h3><p>F10 freezes the console in the middle of a line. Follow the program one instruction at a time and watch the picture appear as it runs.</p>
+      <p>Matheus also gives a talk about it: <a href="https://talks.omatheusmesmo.dev/um-computador-dentro-do-java/" hreflang="pt-BR">A computer inside Java</a>, with slides in Portuguese.</p>
+    </div>
+  </div>
+</section>
+
+<section class="get" id="get">
+  <h2>Get the emulator</h2>
+  <p id="state">Version 0.1.0 is almost ready. Until then, you can build it with JDK 25, Maven and SDL3:</p>
+  <pre id="build">git clone https://github.com/omatheusmesmo/SelfMat-NES-Emulator.git
+cd SelfMat-NES-Emulator
+mvn package
+java -jar target/selfmat-nes-emulator-*.jar path/to/games</pre>
+  <div class="scroll" id="packages" hidden><table>
+    <thead><tr><th scope="col">System</th><th scope="col">You also need</th><th scope="col">State</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a data-package="linux-x64">Linux x64</a></th><td>SDL3, from your distribution</td><td>Where it is developed</td></tr>
+      <tr><th scope="row"><a data-package="windows-x64">Windows x64</a></th><td>Nothing</td><td>Experimental</td></tr>
+      <tr><th scope="row"><a data-package="macos-arm64">macOS on Apple silicon</a></th><td><code>brew install sdl3</code></td><td>Experimental, without filters</td></tr>
+      <tr><th scope="row"><a data-package=".jar">Any system with Java 25</a></th><td>SDL3</td><td>The same emulator, as a jar</td></tr>
+    </tbody>
+  </table></div>
+  <p>No games are included. Use copies of cartridges that you own, or the many homebrew games that their authors give away.</p>
+</section>
+</main>
+
+<footer>
+  <h2>Line 241. The picture is complete.</h2>
+  <p>This is the vertical blank: for a moment the console draws nothing, and the game gets to think about its next move.</p>
+  <p>SelfMat NES is made by <a href="https://omatheusmesmo.dev">Matheus Oliveira</a>. It is open source, under the Apache License 2.0. <a href="https://github.com/omatheusmesmo/SelfMat-NES-Emulator">Read it, open an issue or give it a star.</a></p>
+  <p class="small">Not affiliated with Nintendo. NES, Famicom and Famicom Disk System are trademarks of Nintendo. The text is set in <a href="https://www.recursive.design/">Recursive</a>, under the <a href="recursive-OFL.txt">SIL Open Font License</a>.</p>
+</footer>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const REPOSITORY = "omatheusmesmo/SelfMat-NES-Emulator";
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+/* The ruler */
+const LINES = 262;
+function moveBeam() {
+  const share = scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight);
+  const line = Math.round(Math.min(1, Math.max(0, share)) * (LINES - 1));
+  $("beam").style.transform = `translateY(${Math.max(20, line / (LINES - 1) * (innerHeight - 2))}px)`;
+  $("beam").firstChild.textContent = line;
+}
+addEventListener("scroll", moveBeam, { passive: true });
+addEventListener("resize", moveBeam);
+moveBeam();
+
+/* The tests */
+$("tests").innerHTML = Array.from({ length: 147 }, (_, n) => `<i style="--n:${n}"></i>`).join("");
+if (!calm.matches) {
+  $("proof").classList.add("waiting");
+  new IntersectionObserver((entries, observer) => {
+    if (entries.some(entry => entry.isIntersecting)) {
+      $("proof").classList.remove("waiting");
+      observer.disconnect();
+    }
+  }, { threshold: 0.4 }).observe($("tests"));
+}
+
+/* The screen: the shaders of the emulator, translated from Vulkan to WebGL when they are loaded. */
+const WIDTH = 256, HEIGHT = 240, COLUMNS = 15, FRAMES = 180, FRAME_MILLIS = 1000 / 30;
+const FILTERS = [["crt", "Television"], ["composite", "Television, old cable"], ["arcade", "Arcade monitor"], ["scanlines", "Scanlines"],
+  ["lcd", "Handheld LCD"], ["smooth", "Smooth shapes"], ["relief", "Shapes in relief"], ["sharp", "Sharp pixels"]];
+const VERTEX = `#version 300 es
+out vec2 coordinates;
+out vec4 color;
+void main() {
+  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0;
+  coordinates = vec2(corner.x, 1.0 - corner.y);
+  color = vec4(1.0);
+  gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+const loaded = new Map();
+function load(file) {
+  if (!loaded.has(file)) {
+    loaded.set(file, fetch("shaders/" + file).then(answer => {
+      if (!answer.ok) throw new Error(file + " was not found");
+      return answer.text();
+    }));
+  }
+  return loaded.get(file);
+}
+
+async function fragment(name) {
+  let code = await load(name + ".frag");
+  for (const [line, file] of [...code.matchAll(/#include "([^"]+)"/g)]) {
+    code = code.replace(line, () => "@@" + file);
+    code = code.replace("@@" + file, await load(file).then(text => text.replaceAll("$", "$$$$")));
+  }
+  return "#version 300 es\nprecision highp float;\nprecision highp int;\n" + code
+    .replace(/#version.*|#extension.*/g, "")
+    .replace(/layout\(set = 3[^{]*\{([^}]*)\};/, (_, members) => members.replace(/(\w+ \w+;)/g, "uniform $1"))
+    .replace(/layout\([^)]*\) /g, "");
+}
+
+async function startScreen() {
+  const canvas = document.createElement("canvas");
+  const gl = canvas.getContext("webgl2", { premultipliedAlpha: false, antialias: false });
+  if (!gl) return;
+  const strip = new Image();
+  strip.src = "img/gameplay-frames.webp";
+  await strip.decode();
+
+  const programs = new Map();
+  async function program(name) {
+    if (!programs.has(name)) {
+      const made = gl.createProgram();
+      for (const [type, code] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, await fragment(name)]]) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, code);
+        gl.compileShader(shader);
+        gl.attachShader(made, shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(name + ": " + gl.getShaderInfoLog(shader));
+      }
+      gl.linkProgram(made);
+      programs.set(name, made);
+    }
+    return programs.get(name);
+  }
+
+  const picture = new OffscreenCanvas(WIDTH, HEIGHT).getContext("2d");
+  const spot = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  for (const [key, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) {
+    gl.texParameteri(gl.TEXTURE_2D, key, value);
+  }
+
+  let current = await program("crt"), frame = 0, playing = !calm.matches, visible = true, last = 0, asked = 0;
+
+  function draw() {
+    const density = Math.min(devicePixelRatio || 1, 2);
+    const width = Math.round($("tv").clientWidth * density), height = Math.round($("tv").clientHeight * density);
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    picture.drawImage(strip, frame % COLUMNS * WIDTH, Math.floor(frame / COLUMNS) * HEIGHT, WIDTH, HEIGHT, 0, 0, WIDTH, HEIGHT);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture.canvas);
+    gl.viewport(0, 0, width, height);
+    gl.useProgram(current);
+    gl.uniform2f(gl.getUniformLocation(current, "outputSize"), width, height);
+    gl.uniform1f(gl.getUniformLocation(current, "cornerRadius"), 12 * density);
+    gl.uniform1f(gl.getUniformLocation(current, "frame"), frame);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (frame % 15 === 0) {
+      spot.drawImage(picture.canvas, 0, 0, 1, 1);
+      $("tv").style.setProperty("--glow", [...spot.getImageData(0, 0, 1, 1).data.slice(0, 3)].join(" "));
+    }
+  }
+
+  function tick(now) {
+    if (!playing || !visible) {
+      asked = 0;
+      return;
+    }
+    if (now - last >= FRAME_MILLIS - 2) {
+      last = now;
+      frame = (frame + 1) % FRAMES;
+      draw();
+    }
+    asked = requestAnimationFrame(tick);
+  }
+  const go = () => { asked ||= requestAnimationFrame(tick); };
+
+  $("filters").insertAdjacentHTML("afterbegin", FILTERS.map(([name, label], i) =>
+    `<label><input type="radio" name="filter" value="${name}"${i ? "" : " checked"}><span>${label}</span></label>`).join(""));
+  $("filters").addEventListener("change", async event => {
+    const wanted = event.target.value;
+    const next = await program(wanted);
+    if (document.querySelector("[name=filter]:checked").value === wanted) {
+      current = next;
+      draw();
+    }
+  });
+  const label = () => { $("pause").textContent = playing ? "Pause" : "Play"; };
+  $("pause").addEventListener("click", () => { playing = !playing; label(); go(); });
+  new IntersectionObserver(entries => { visible = entries.at(-1).isIntersecting; go(); }).observe($("tv"));
+  new ResizeObserver(draw).observe($("tv"));
+
+  canvas.setAttribute("aria-hidden", "true");
+  label();
+  draw();
+  $("tv").append(canvas);
+  $("picker").hidden = $("pause").hidden = false;
+  go();
+}
+startScreen().catch(error => console.warn("The filters are not available:", error));
+
+/* The packages of the latest release, once there is one. */
+async function offerPackages() {
+  const answer = await fetch(`https://api.github.com/repos/${REPOSITORY}/releases/latest`);
+  if (!answer.ok) return;
+  const release = await answer.json();
+  const find = part => release.assets.find(asset => asset.name.includes(part));
+  for (const link of document.querySelectorAll("[data-package]")) {
+    link.href = find(link.dataset.package)?.browser_download_url ?? release.html_url;
+  }
+  $("packages").hidden = false;
+  $("build").hidden = true;
+  $("state").textContent = `Version ${release.tag_name.replace(/^v/, "")}. Experimental means that it starts, but few people have played on that system yet.`;
+
+  const phone = /Android|iPhone|iPad/.test(navigator.userAgent);
+  const system = phone ? null : /Windows/.test(navigator.userAgent) ? ["windows-x64", "Windows"] : /Mac/.test(navigator.userAgent) ? ["macos-arm64", "macOS"] : /Linux/.test(navigator.userAgent) ? ["linux-x64", "Linux"] : null;
+  const file = system && find(system[0]);
+  if (file) {
+    $("download").href = file.browser_download_url;
+    $("download").textContent = "Download for " + system[1];
+    $("version").innerHTML = `Version ${release.tag_name.replace(/^v/, "").replace(/[^\w.-]/g, "")}. <a href="#get">Other systems</a>`;
+  }
+}
+offerPackages().catch(() => {});
+</script>
+</body>
+</html>
