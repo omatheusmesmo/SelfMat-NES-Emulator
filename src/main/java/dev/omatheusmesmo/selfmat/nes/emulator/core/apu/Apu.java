@@ -4,7 +4,7 @@ import java.util.function.IntUnaryOperator;
 
 /**
  * The NES Audio Processing Unit (NTSC 2A03): two pulse channels, triangle, noise and DMC, plus the frame
- * counter that clocks their envelopes and durations. One {@link #clock()} is one CPU cycle.
+ * counter that clocks their envelopes and durations. One {@link #clock} is one CPU cycle.
  */
 public final class Apu {
 
@@ -48,8 +48,9 @@ public final class Apu {
 
     /**
      * Advances the APU by one CPU cycle.
+     * @param cartridgeLevel The sound made by the cartridge, which the board adds to the output of the console.
      */
-    public void clock() {
+    public void clock(double cartridgeLevel) {
         clockFrameCounter();
         pulse1.length().applyWrites();
         pulse2.length().applyWrites();
@@ -63,7 +64,8 @@ public final class Apu {
             pulse2.clockTimer();
         }
         oddCycle = !oddCycle;
-        samples.add(mixer.level(pulse1.output(), pulse2.output(), triangle.output(), noise.output(), dmc.output()));
+        samples.add(mixer.level(pulse1.output(), pulse2.output(), triangle.output(), noise.output(), dmc.output())
+                + cartridgeLevel);
     }
 
     /**

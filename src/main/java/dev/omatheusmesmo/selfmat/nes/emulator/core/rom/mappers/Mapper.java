@@ -179,6 +179,14 @@ public abstract class Mapper {
     }
 
     /**
+     * @return The sound made by the cartridge in this CPU cycle, on the scale of the console's own mixer. A full
+     * volume pulse channel of the console is about 0.15.
+     */
+    public double audioLevel() {
+        return 0;
+    }
+
+    /**
      * Advances the cartridge by one CPU cycle, for chips that count time or make sound.
      * Default implementation does nothing.
      */

@@ -76,6 +76,7 @@ The font atlas and the compiled shader are committed under `src/main/resources/u
 - **PPU**: background with per-pixel scrolling, 8x8 and 8x16 sprites, sprite 0 hit and mid-frame effects.
 - **APU**: both pulse channels, triangle, noise and DMC.
 - **Mappers**: 0 (NROM), 1 (MMC1), 2 (UxROM), 3 (CNROM), 4 (MMC3), 7 (AxROM), 9 (MMC2), 10 (MMC4), 11 (Color Dreams), 21, 22, 23 and 25 (VRC2 and VRC4), 24 and 26 (VRC6), 34 (BNROM), 66 (GxROM), 69 (FME-7), 71 (Camerica), 118 (TxSROM), 119 (TQROM) and 206 (DxROM).
+- **Cartridge sound**: the extra channels of the VRC6 and of the Sunsoft 5B.
 
 ### Known limitations
 
