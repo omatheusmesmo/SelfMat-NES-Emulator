@@ -77,4 +77,16 @@ class InputsTest {
         assertEquals(Optional.of(1), inputs.playerOf(2));
         assertFalse(inputs.disconnect(1));
     }
+
+    @Test
+    @DisplayName("turbo buttons are told apart from the held ones")
+    void separatesTurbo() {
+        inputs.connect(1);
+        inputs.pad(1, PadCode.RIGHT_SHOULDER, true);
+        inputs.pad(1, PadCode.SOUTH, true);
+
+        assertEquals(Button.B.mask(), inputs.buttons(0));
+        assertEquals(Button.A.mask(), inputs.turboButtons(0));
+        assertEquals(0, inputs.turboButtons(1));
+    }
 }

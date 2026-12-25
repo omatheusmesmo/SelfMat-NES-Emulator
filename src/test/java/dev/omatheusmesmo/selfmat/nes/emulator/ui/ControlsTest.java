@@ -1,6 +1,5 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
-import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Button;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -19,17 +18,18 @@ class ControlsTest {
     private final Bindings bindings = new Bindings();
 
     @Test
-    @DisplayName("both players can press every console button on the keyboard and on a gamepad")
+    @DisplayName("both players can press every console button on the keyboard, and turbo too on a gamepad")
     void coversEveryButton() {
         for (int player = 0; player < Bindings.PLAYERS; player++) {
-            Set<Button> onKeyboard = new HashSet<>();
-            Set<Button> onGamepad = new HashSet<>();
+            Set<Control> onKeyboard = new HashSet<>();
+            Set<Control> onGamepad = new HashSet<>();
             for (int code = 0; code < ALL_CODES; code++) {
                 bindings.key(player, code).ifPresent(onKeyboard::add);
                 bindings.pad(player, code).ifPresent(onGamepad::add);
             }
-            assertEquals(Set.of(Button.values()), onKeyboard);
-            assertEquals(Set.of(Button.values()), onGamepad);
+            onKeyboard.addAll(Set.of(Control.TURBO_A, Control.TURBO_B));
+            assertEquals(Set.of(Control.values()), onKeyboard);
+            assertEquals(Set.of(Control.values()), onGamepad);
         }
     }
 

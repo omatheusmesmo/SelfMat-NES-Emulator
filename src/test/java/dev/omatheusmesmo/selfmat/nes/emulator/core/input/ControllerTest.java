@@ -52,4 +52,20 @@ class ControllerTest {
         strobe();
         assertEquals(1, controller.read());
     }
+
+    @Test
+    @DisplayName("a turbo button is down for two frames and up for the next two, and a held one stays down")
+    void repeatsTurbo() {
+        controller.setPressed(Button.B.mask());
+        controller.setTurbo(Button.A.mask());
+
+        StringBuilder reads = new StringBuilder();
+        for (int frame = 0; frame < 8; frame++) {
+            controller.startFrame(frame);
+            strobe();
+            reads.append(controller.read()).append(controller.read()).append(' ');
+        }
+
+        assertEquals("11 11 01 01 11 11 01 01 ", reads.toString());
+    }
 }

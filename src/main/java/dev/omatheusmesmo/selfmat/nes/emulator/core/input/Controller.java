@@ -13,6 +13,8 @@ public final class Controller {
     private static final int REPORT_AFTER_LAST_BUTTON = 0x80;
 
     private final AtomicInteger pressed = new AtomicInteger();
+    private volatile int turbo;
+    private boolean turboDown;
     private int shiftRegister;
     private boolean strobe;
 
@@ -25,12 +27,29 @@ public final class Controller {
         pressed.set(buttons);
     }
 
+    /** @param buttons What must be pressed and released over and over, as a combination like the other one. */
+    public void setTurbo(int buttons) {
+        turbo = buttons;
+    }
+
+    /**
+     * Must be called before each frame. The turbo buttons change every two frames, because some games only read the
+     * controller in one of them.
+     */
+    public void startFrame(long frame) {
+        turboDown = (frame & 0b10) == 0;
+    }
+
+    private int held() {
+        return turboDown ? pressed.get() | turbo : pressed.get();
+    }
+
     /**
      * Sets the strobe line. While it is high the register keeps following the buttons.
      */
     public void setStrobe(boolean high) {
         if (strobe || high) {
-            shiftRegister = pressed.get();
+            shiftRegister = held();
         }
         strobe = high;
     }
@@ -40,7 +59,7 @@ public final class Controller {
      */
     public int read() {
         if (strobe) {
-            return pressed.get() & 1;
+            return held() & 1;
         }
         int bit = shiftRegister & 1;
         shiftRegister = shiftRegister >> 1 | REPORT_AFTER_LAST_BUTTON;
