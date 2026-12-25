@@ -31,6 +31,8 @@ The path is optional and can be a folder or a single `.nes` file. Files and fold
 
 The library plays the selected game silently as its own preview. Press Enter to play it with sound.
 
+Games with a battery keep their progress in a `.sav` file next to the ROM. It holds the raw memory of the cartridge, so saves can be exchanged with other emulators.
+
 | Keyboard | Gamepad | In the game |
 |---|---|---|
 | Arrows | D-pad | D-pad |
@@ -82,7 +84,7 @@ The font atlas and the compiled shader are committed under `src/main/resources/u
 
 - Each CPU instruction performs all its memory accesses on its last cycle, so the dummy accesses of the hardware are not emulated.
 - The unofficial opcodes that halt the processor or behave unpredictably stop the emulation with an error message.
-- NTSC only, one player, and battery saves are not written to disk.
+- NTSC only and one player.
 
 ---
 
