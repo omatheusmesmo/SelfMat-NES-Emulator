@@ -49,6 +49,11 @@ public enum Region {
         return shortOddFrames;
     }
 
+    /** @return Whether the PPU damages the sprite memory if its address is not at the start when the picture begins. */
+    public boolean hasSpriteMemoryBug() {
+        return this != PAL;
+    }
+
     /** @return Whether the PPU advances 16 dots for every 5 CPU cycles, instead of 3 for each one. */
     public boolean hasUnevenCpuCycles() {
         return this == PAL;

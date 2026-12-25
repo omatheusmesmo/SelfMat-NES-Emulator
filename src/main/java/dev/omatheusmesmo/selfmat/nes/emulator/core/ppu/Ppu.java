@@ -24,7 +24,10 @@ public class Ppu {
 
     /** Where the third read of the same nametable address reveals a new scanline to the MMC5. */
     private static final int SCANLINE_DETECTION_DOT = 4;
-    private static final int SPRITE_FETCH_DOT = 257;
+    private static final int SPRITE_FETCH_DOT = SpriteUnit.FETCH_START_DOT;
+    /** How long a write to the mask takes to reach the logic that turns rendering on and off. */
+    private static final int MASK_DELAY = 3;
+    /** Here a write to the mask is seen sooner than by the rest of the rendering logic. */
     private static final int ODD_FRAME_DECISION_DOT = 338;
     /**
      * The hardware clears all the flags at once, but a read of the status takes the vertical blank when it begins and
@@ -74,12 +77,17 @@ public class Ppu {
 
     private int control;
     private int mask;
+    private int writtenMask;
+    private int dotsToMask;
+    /** Whether rendering is on and this is a scanline that uses it. */
+    private boolean rendering;
     private int status;
-    private int oamAddress;
     private int readBuffer;
     private final RegisterLatch latch = new RegisterLatch();
     private boolean vblankSuppressed;
     private boolean skipLastDot;
+    /** Whether the last dot before this picture was skipped. */
+    private boolean startedEarly;
 
     /** Current VRAM address, which doubles as the scroll position while rendering ("v" in the literature). */
     private int vramAddress;
@@ -117,6 +125,10 @@ public class Ppu {
      * the next frame as needed.
      */
     public void clock() {
+        if (dotsToMask > 0 && --dotsToMask == 0) {
+            mask = writtenMask;
+            updateRendering();
+        }
         if (scanline < SCREEN_HEIGHT) {
             renderingScanline();
             if (dot >= 1 && dot <= SCREEN_WIDTH) {
@@ -125,11 +137,16 @@ public class Ppu {
         } else if (scanline == preRenderScanline) {
             if (dot == 1) {
                 status &= ~STATUS_VBLANK;
+                updateRendering();
+                if (rendering && region.hasSpriteMemoryBug()) {
+                    sprites.corruptRow();
+                }
             }
             renderingScanline();
         } else if (scanline == preRenderScanline - 1 && dot == SPRITE_FLAGS_CLEAR_DOT) {
             status &= STATUS_VBLANK;
         } else if (scanline == SCREEN_HEIGHT && dot == 0) {
+            rendering = false;
             bus.enter(PpuPhase.PICTURE_END);
         } else if (scanline == vblankScanline && dot == 1) {
             if (!vblankSuppressed) {
@@ -138,6 +155,11 @@ public class Ppu {
             vblankSuppressed = false;
         }
         advance();
+    }
+
+    private void updateRendering() {
+        rendering = (mask & (MASK_BACKGROUND | MASK_SPRITES)) != 0
+                && (scanline < SCREEN_HEIGHT || scanline == preRenderScanline && dot > 0);
     }
 
     /**
@@ -150,6 +172,9 @@ public class Ppu {
         frameCount = 0;
         control = 0;
         mask = 0;
+        writtenMask = 0;
+        dotsToMask = 0;
+        rendering = false;
         status = 0;
         readBuffer = 0;
         vramAddress = 0;
@@ -158,7 +183,8 @@ public class Ppu {
         secondWrite = false;
         vblankSuppressed = false;
         skipLastDot = false;
-        sprites.clearLine();
+        startedEarly = false;
+        sprites.clear();
         Arrays.fill(frameBuffer, 0);
     }
 
@@ -175,7 +201,7 @@ public class Ppu {
                 secondWrite = false;
                 vblankSuppressed = scanline == vblankScanline && dot == 1;
             }
-            case 4 -> latch.drive(sprites.read(oamAddress), 0xFF, totalDots);
+            case 4 -> latch.drive(rendering ? sprites.bufferAt(dot) : sprites.read(), 0xFF, totalDots);
             case 7 -> readData();
             default -> { }
         }
@@ -194,11 +220,17 @@ public class Ppu {
                 control = value;
                 pendingAddress = (pendingAddress & ~(NAMETABLE_X | NAMETABLE_Y)) | (value & 0b11) << 10;
             }
-            case 1 -> mask = value;
-            case 3 -> oamAddress = value;
+            case 1 -> {
+                writtenMask = value;
+                dotsToMask = MASK_DELAY;
+            }
+            case 3 -> sprites.setAddress(value);
             case 4 -> {
-                sprites.write(oamAddress, value);
-                oamAddress = (oamAddress + 1) % SpriteUnit.OAM_SIZE;
+                if (rendering) {
+                    sprites.skipSprite();
+                } else {
+                    sprites.write(value);
+                }
             }
             case 5 -> writeScroll(value);
             case 6 -> writeAddress(value);
@@ -230,7 +262,7 @@ public class Ppu {
     }
 
     public Registers registers() {
-        return new Registers(control, mask, status, vramAddress);
+        return new Registers(control, writtenMask, status, vramAddress);
     }
 
     /** @return The color of one of the 32 palette entries, as 0xRRGGBB. */
@@ -255,10 +287,14 @@ public class Ppu {
 
     private void advance() {
         totalDots++;
-        if (dot == ODD_FRAME_DECISION_DOT && region.hasShortOddFrames()) {
-            skipLastDot = scanline == preRenderScanline && frameCount % 2 == 1 && renderingEnabled();
+        if (dot == ODD_FRAME_DECISION_DOT) {
+            skipLastDot = scanline == preRenderScanline && frameCount % 2 == 1 && region.hasShortOddFrames()
+                    && (writtenMask & (MASK_BACKGROUND | MASK_SPRITES)) != 0;
+        } else if (skipLastDot && dot == DOTS_PER_SCANLINE - 2) {
+            startedEarly = true;
+            dot++;
         }
-        dot += skipLastDot && dot == DOTS_PER_SCANLINE - 2 ? 2 : 1;
+        dot++;
         if (dot == DOTS_PER_SCANLINE) {
             dot = 0;
             scanline++;
@@ -281,10 +317,7 @@ public class Ppu {
      * Fetches and scroll updates shared by the visible scanlines and the pre-render one.
      */
     private void renderingScanline() {
-        if (!renderingEnabled()) {
-            if (dot == SPRITE_FETCH_DOT) {
-                sprites.clearLine();
-            }
+        if (!rendering) {
             return;
         }
         if ((dot >= 2 && dot <= 257) || (dot >= 322 && dot <= 337)) {
@@ -292,9 +325,6 @@ public class Ppu {
         }
         if ((dot >= 1 && dot <= 256) || (dot >= 321 && dot <= 336)) {
             fetchBackground();
-        }
-        if (dot > SPRITE_FETCH_DOT && dot <= 320) {
-            announceSpriteFetches();
         }
         switch (dot) {
             case SCANLINE_DETECTION_DOT -> {
@@ -306,15 +336,15 @@ public class Ppu {
             case SPRITE_FETCH_DOT -> {
                 loadShifters();
                 copyPendingBits(HORIZONTAL_BITS);
-                prepareSprites();
+                bus.enter(PpuPhase.SPRITE_FETCHES);
             }
-            case 320 -> bus.enter(PpuPhase.BACKGROUND_FETCHES);
             case 337 -> loadShifters();
             default -> { }
         }
         if (scanline == preRenderScanline && dot >= 280 && dot <= 304) {
             copyPendingBits(VERTICAL_BITS);
         }
+        renderSprites();
     }
 
     private int fetch(int address) {
@@ -322,29 +352,32 @@ public class Ppu {
         return bus.read(address);
     }
 
-    /**
-     * Each of the eight sprite slots takes eight dots: two unused nametable fetches and then its pattern.
-     * The data was already read at once, so here the addresses only follow the hardware schedule.
-     */
-    private void announceSpriteFetches() {
-        int position = dot - SPRITE_FETCH_DOT;
-        if (position % 8 == 1) {
-            bus.announce(0x2000, totalDots);
-        } else if (position % 8 == 4) {
-            bus.announce(sprites.fetchedAddress(position / 8), totalDots);
+    private void renderSprites() {
+        int height = isSet(control, CONTROL_TALL_SPRITES) ? 16 : 8;
+        if (dot >= SPRITE_FETCH_DOT && dot <= SpriteUnit.FETCH_END_DOT) {
+            sprites.fetch(dot, scanline, height, isSet(control, CONTROL_SPRITE_TABLE) ? 0x1000 : 0, bus);
+            announceSpriteFetches();
+            if (dot == SpriteUnit.FETCH_END_DOT) {
+                bus.enter(PpuPhase.BACKGROUND_FETCHES);
+            }
+        } else if (dot == SpriteUnit.COUNTING_START_DOT) {
+            sprites.startCounting();
+        } else if (scanline == preRenderScanline) {
+            sprites.rewindLineAfter(dot);
+        } else if (dot > 0 && dot < SPRITE_FETCH_DOT && sprites.search(dot, scanline, height)) {
+            status |= STATUS_OVERFLOW;
         }
     }
 
-    private void prepareSprites() {
-        oamAddress = 0;
-        bus.enter(PpuPhase.SPRITE_FETCHES);
-        int height = isSet(control, CONTROL_TALL_SPRITES) ? 16 : 8;
-        int table = isSet(control, CONTROL_SPRITE_TABLE) ? 0x1000 : 0;
-        boolean overflow = sprites.prepareLineAfter(scanline, height, table, bus);
-        if (scanline == preRenderScanline) {
-            sprites.clearLine();
-        } else if (overflow) {
-            status |= STATUS_OVERFLOW;
+    /**
+     * Each of the eight sprite slots takes eight dots: two unused nametable fetches and then its pattern.
+     */
+    private void announceSpriteFetches() {
+        int position = (dot - SPRITE_FETCH_DOT) % 8;
+        if (position == 1) {
+            bus.announce(0x2000, totalDots);
+        } else if (position == 4) {
+            bus.announce(sprites.fetchedAddress(), totalDots);
         }
     }
 
@@ -405,10 +438,10 @@ public class Ppu {
 
         boolean spriteWins = spriteOpaque && !(backgroundOpaque && isSet(sprite, SpriteUnit.BEHIND_BACKGROUND));
         int color = bus.readPalette(spriteWins ? sprite & SpriteUnit.PALETTE_INDEX : background);
-        if (isSet(mask, MASK_GRAYSCALE)) {
+        if (isSet(writtenMask, MASK_GRAYSCALE)) {
             color &= 0x30;
         }
-        frameBuffer[scanline * SCREEN_WIDTH + x] = NesPalette.rgb(color, mask >> 5);
+        frameBuffer[scanline * SCREEN_WIDTH + x] = NesPalette.rgb(color, writtenMask >> 5);
     }
 
     private int backgroundPixel(int x) {
@@ -425,10 +458,13 @@ public class Ppu {
     }
 
     private int spritePixel(int x) {
-        if (!isSet(mask, MASK_SPRITES) || (x < 8 && !isSet(mask, MASK_SPRITES_LEFT))) {
+        if (!rendering) {
+            sprites.skipPixel();
             return 0;
         }
-        return sprites.pixel(x);
+        int pixel = x == 0 && startedEarly ? sprites.firstPixelOfShortFrame() : sprites.nextPixel();
+        startedEarly = false;
+        return isSet(mask, MASK_SPRITES) && (x >= 8 || isSet(mask, MASK_SPRITES_LEFT)) ? pixel : 0;
     }
 
     private void incrementCoarseX() {
@@ -491,7 +527,7 @@ public class Ppu {
     private void readData() {
         boolean palette = (vramAddress & 0x3F00) == 0x3F00;
         if (palette) {
-            latch.drive(bus.read(vramAddress) & (isSet(mask, MASK_GRAYSCALE) ? 0x30 : COLOR_BITS), COLOR_BITS, totalDots);
+            latch.drive(bus.read(vramAddress) & (isSet(writtenMask, MASK_GRAYSCALE) ? 0x30 : COLOR_BITS), COLOR_BITS, totalDots);
         } else {
             latch.drive(readBuffer, 0xFF, totalDots);
         }
@@ -513,12 +549,15 @@ public class Ppu {
         totalDots = state.sync(totalDots);
         control = state.sync(control);
         mask = state.sync(mask);
+        writtenMask = state.sync(writtenMask);
+        dotsToMask = state.sync(dotsToMask);
+        rendering = state.sync(rendering);
         status = state.sync(status);
-        oamAddress = state.sync(oamAddress);
         readBuffer = state.sync(readBuffer);
         latch.sync(state);
         vblankSuppressed = state.sync(vblankSuppressed);
         skipLastDot = state.sync(skipLastDot);
+        startedEarly = state.sync(startedEarly);
         vramAddress = state.sync(vramAddress);
         pendingAddress = state.sync(pendingAddress);
         fineX = state.sync(fineX);
