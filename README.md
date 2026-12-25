@@ -124,9 +124,13 @@ The font atlas and the compiled shaders are committed under `src/main/resources/
 |---|---|
 | Nintendo | 0 (NROM), 1 (MMC1), 4 (MMC3), 5 (MMC5), 9 (MMC2), 10 (MMC4), 118 (TxSROM), 119 (TQROM), 206 (DxROM) |
 | Standard logic | 2 (UxROM), 3 (CNROM), 7 (AxROM), 34 (BNROM and NINA-001), 66 (GxROM), 94, 180, 185 |
-| Konami | 21, 22, 23 and 25 (VRC2 and VRC4), 24 and 26 (VRC6) |
-| Sunsoft | 69 (FME-7), 89, 93, 184 |
-| Bandai, Irem and Jaleco | 70, 152; 97; 72, 78, 86, 87, 92, 101, 140 |
+| Konami | 21, 22, 23 and 25 (VRC2 and VRC4), 24 and 26 (VRC6), 73 (VRC3), 75 (VRC1) |
+| Sunsoft | 67, 68, 69 (FME-7), 89, 93, 184 |
+| Taito | 33, 48, 80, 82, 207 |
+| Irem | 32, 65, 97 |
+| Jaleco | 18, 72, 78, 86, 87, 92, 101, 140 |
+| Bandai | 70, 152 |
+| Tengen | 64 (RAMBO-1) |
 | Without license | 11 (Color Dreams), 38, 71 and 232 (Camerica), 79, 113, 146 |
 | Homebrew | 28 (Action 53), 30 (UNROM 512, without its own saves) |
 
