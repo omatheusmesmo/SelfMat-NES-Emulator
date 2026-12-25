@@ -32,6 +32,13 @@ final class Mixer {
         return PULSE_LEVELS[pulse1 + pulse2] + othersLevel;
     }
 
+    /**
+     * @return How much louder the first pulse is than the second one, in the scale of {@link #level}.
+     */
+    static double pulseDifference(int pulse1, int pulse2) {
+        return PULSE_LEVELS[pulse1] - PULSE_LEVELS[pulse2];
+    }
+
     private static double othersLevel(int triangle, int noise, int dmc) {
         double others = triangle / 8227.0 + noise / 12241.0 + dmc / 22638.0;
         return others == 0 ? 0 : 159.79 / (1 / others + 100);

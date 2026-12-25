@@ -22,6 +22,7 @@ A **Nintendo Entertainment System emulator** written in Java, with an interface 
 - **Rewind** and fast forward.
 - **Cheats** in Game Genie and raw formats.
 - **Seven video filters**: televisions, arcade monitor, scanlines, handheld LCD, smooth upscaling and sharp pixels.
+- **Sound** in stereo, with tones, echo and a switch for each channel.
 - **American, Japanese and European** games, each at the speed of its console.
 - **Accurate where it matters**: checked against the `nestest` log and public test ROMs for the processor, the picture and the sound.
 
@@ -71,11 +72,13 @@ Every button can be changed for each player, and turbo given to the keyboard, un
 | F11 | Fullscreen |
 | O | Choose a folder (library only) |
 
-### Pictures, saves and cheats
+### Pictures, sound, saves and cheats
 
 **Video filters** decide how the picture is drawn: a television, one with an old composite cable, an arcade monitor, scanlines, a handheld LCD, smooth shapes (upscaling that redraws the edges, in the style of xBR) or sharp pixels. The *Screen* menu also changes the shape of the picture and can give every row of the picture the same height, so that no row looks thicker than another.
 
 ![The same picture with six of the filters](docs/filters.png)
+
+**Sound** has its own menu. The tone can be the one of the console, a television speaker, a softer one or one with deep bass. Stereo places the two pulse channels apart, echo puts the console in a room or a hall, and each channel can be silenced, for example to listen only to the melody. Everything is off at first, which is the sound of the console.
 
 **Save states** keep a moment of any game. The pause menu shows a picture of each of the five slots, and F5 and F8 save and load the last one used. A game that is closed can be continued from *Last session*. The files are next to the ROM.
 

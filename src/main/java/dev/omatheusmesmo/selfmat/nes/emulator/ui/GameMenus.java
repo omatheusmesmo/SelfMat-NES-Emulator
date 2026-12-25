@@ -1,6 +1,8 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
+import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Channel;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Window;
+import dev.omatheusmesmo.selfmat.nes.emulator.ui.sound.SoundProfile;
 
 import java.io.IOException;
 import java.time.format.DateTimeFormatter;
@@ -35,7 +37,7 @@ final class GameMenus {
                 .add("Load state", () -> app.openMenu(loadStates()))
                 .add("Cheats", this::cheatsState, () -> app.openMenu(cheats()))
                 .add("Controls", () -> app.openMenu(controls()))
-                .add("Volume", () -> settings.muted() ? "Muted" : settings.volume() + "%", app::toggleMute, app::changeVolume)
+                .add("Sound", this::volume, () -> app.openMenu(sound()))
                 .add("Screen", this::filterName, () -> app.openMenu(screen()))
                 .add("Console", () -> app.session().region().name(), app::changeRegion)
                 .add("Restart game", app::restart)
@@ -44,6 +46,42 @@ final class GameMenus {
 
     private String filterName() {
         return window.canvas().supportsFilters() ? settings.filter().label() : "";
+    }
+
+    private String volume() {
+        return settings.muted() ? "Muted" : settings.volume() + "%";
+    }
+
+    private Menu sound() {
+        Menu menu = new Menu("SOUND").add("Volume", this::volume, app::toggleMute, app::changeVolume);
+        addChoice(menu, "Tone", () -> settings.sound().tone().label(), steps -> {
+            SoundProfile now = settings.sound();
+            app.changeSound(new SoundProfile(move(now.tone(), steps), now.stereo(), now.echo()));
+        });
+        addChoice(menu, "Stereo", () -> settings.sound().stereo().label(), steps -> {
+            SoundProfile now = settings.sound();
+            app.changeSound(new SoundProfile(now.tone(), move(now.stereo(), steps), now.echo()));
+        });
+        addChoice(menu, "Echo", () -> settings.sound().echo().label(), steps -> {
+            SoundProfile now = settings.sound();
+            app.changeSound(new SoundProfile(now.tone(), now.stereo(), move(now.echo(), steps)));
+        });
+        return menu.add("Channels", () -> app.openMenu(channels())).add("Back", app::closeMenu);
+    }
+
+    private Menu channels() {
+        Menu menu = new Menu("CHANNELS");
+        GameSession session = app.session();
+        for (Channel channel : Channel.values()) {
+            addChoice(menu, channel.label(), () -> session.isMuted(channel) ? "Off" : "On", steps -> session.toggle(channel));
+        }
+        return menu.add("Back", app::closeMenu);
+    }
+
+    /** @return The value some places further in its list, which starts again after the last one. */
+    private static <E extends Enum<E>> E move(E value, int steps) {
+        E[] values = value.getDeclaringClass().getEnumConstants();
+        return values[Math.floorMod(value.ordinal() + steps, values.length)];
     }
 
     private Menu screen() {

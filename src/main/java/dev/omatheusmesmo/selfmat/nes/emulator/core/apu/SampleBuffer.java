@@ -13,6 +13,7 @@ final class SampleBuffer {
     private static final double AMPLITUDE = 30_000;
 
     private final short[] samples = new short[Apu.SAMPLE_RATE / 10];
+    private final short[] differences = new short[samples.length];
     private final double highPassFactor =
             1 / (1 + 2 * Math.PI * HIGH_PASS_FREQUENCY / Apu.SAMPLE_RATE);
 
@@ -23,21 +24,37 @@ final class SampleBuffer {
     private int summed;
     private double previousInput;
     private double previousOutput;
+    private double differenceSum;
+    private double differenceInput;
+    private double differenceOutput;
 
     SampleBuffer(double cpuFrequency) {
         samplesPerCycle = Apu.SAMPLE_RATE / cpuFrequency;
     }
 
-    void add(double level) {
+    /**
+     * @param difference How much louder the first pulse channel is than the second one.
+     */
+    void add(double level, double difference) {
         sum += level;
+        differenceSum += difference;
         summed++;
         phase += samplesPerCycle;
         if (phase >= 1) {
             phase -= 1;
-            emit(sum / summed);
+            emit(sum / summed, differenceSum / summed);
             sum = 0;
+            differenceSum = 0;
             summed = 0;
         }
+    }
+
+    /**
+     * Like {@link #drain(short[])}, and also takes the difference between the two pulse channels at each sample.
+     */
+    int drain(short[] target, short[] differenceTarget) {
+        System.arraycopy(differences, 0, differenceTarget, 0, Math.min(count, differenceTarget.length));
+        return drain(target);
     }
 
     /**
@@ -54,16 +71,24 @@ final class SampleBuffer {
     /**
      * Samples past the capacity are dropped, which only happens when nobody is listening.
      */
-    private void emit(double input) {
+    private void emit(double input, double difference) {
         double output = highPassFactor * (previousOutput + input - previousInput);
         previousInput = input;
         previousOutput = output;
+        differenceOutput = highPassFactor * (differenceOutput + difference - differenceInput);
+        differenceInput = difference;
         if (count < samples.length) {
-            samples[count] = (short) Math.clamp(output * AMPLITUDE, Short.MIN_VALUE, Short.MAX_VALUE);
+            samples[count] = toSample(output);
+            differences[count] = toSample(differenceOutput);
             count++;
         }
     }
 
+    private static short toSample(double level) {
+        return (short) Math.clamp(level * AMPLITUDE, Short.MIN_VALUE, Short.MAX_VALUE);
+    }
+
+    /** The difference between the pulses is not saved. It only serves the listener, and settles in some milliseconds. */
     void sync(StateStream state) {
         phase = state.sync(phase);
         sum = state.sync(sum);
