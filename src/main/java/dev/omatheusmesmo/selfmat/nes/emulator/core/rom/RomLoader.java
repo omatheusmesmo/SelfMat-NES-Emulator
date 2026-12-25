@@ -67,6 +67,8 @@ public class RomLoader {
                     NESFileHeader.getMapperNumber(), prgRomSize, chrRomSize, NESFileHeader.isVerticalMirroring()
             );
 
+            mapper.configure(NESFileHeader.getSubmapper(), NESFileHeader.getPrgRamBytes(), NESFileHeader.getChrRamBytes());
+
             // Load ROM data into the mapper
             mapper.loadRomData(prgRomData, chrRomData);
             if (NESFileHeader.hasFourScreenVram()) {

@@ -11,12 +11,19 @@ import dev.omatheusmesmo.selfmat.nes.emulator.core.state.StateStream;
  * shift register. Configurations are not written directly; instead, 5 sequential
  * writes to the $8000-$FFFF range load a 5-bit value, which is then transferred
  * to one of four internal registers based on the write address.
+ * <p>
+ * The boards with small pattern memory do not need all the bits of its bank registers, and use the others for the
+ * program memory: to reach the second half of a 512 KB ROM, to choose a bank of RAM, or to disable the RAM.
  */
 public class MMC1Mapper extends Mapper {
 
     // --- Constants ---
     private static final int PRG_16K_BANK_SIZE_BYTES = 16 * 1024;
     private static final int CHR_4K_BANK_SIZE_BYTES = 4 * 1024;
+    private static final int PRG_RAM_BANK_SIZE_BYTES = 8 * 1024;
+    private static final int PRG_BANKS_PER_HALF = 16;
+    private static final int UPPER_HALF = 0x10;
+    private static final int PRG_RAM_DISABLED = 0x10;
 
     // --- Internal State ---
     private int shiftRegister;
@@ -66,7 +73,7 @@ public class MMC1Mapper extends Mapper {
 
         if (address >= CPU_PRG_RAM_START && address <= CPU_PRG_RAM_END) {
             if (prgRamEnabled) {
-                return prgRamData[address - CPU_PRG_RAM_START];
+                return prgRamData[prgRamOffset() + address - CPU_PRG_RAM_START];
             }
             return 0; // Open bus behavior if PRG RAM is disabled
         }
@@ -89,7 +96,7 @@ public class MMC1Mapper extends Mapper {
 
         if (address >= CPU_PRG_RAM_START && address <= CPU_PRG_RAM_END) {
             if (prgRamEnabled) {
-                prgRamData[address - CPU_PRG_RAM_START] = data;
+                prgRamData[prgRamOffset() + address - CPU_PRG_RAM_START] = data;
             }
             return;
         }
@@ -115,7 +122,6 @@ public class MMC1Mapper extends Mapper {
                     case 2: chrBank1Register = shiftRegister; break;
                     case 3:
                         prgBankRegister = shiftRegister;
-                        prgRamEnabled = (prgBankRegister & 0x10) == 0;
                         break;
                 }
                 updateBankOffsets();
@@ -154,7 +160,24 @@ public class MMC1Mapper extends Mapper {
         }
     }
 
+    private int prgRamOffset() {
+        int bank = switch (prgRamData.length / PRG_RAM_BANK_SIZE_BYTES) {
+            case 1 -> 0;
+            case 2 -> isChrRam ? chrBank0Register >> 3 & 1 : chrBank0Register >> 4 & 1;
+            default -> chrBank0Register >> 2 & 0b11;
+        };
+        return bank * PRG_RAM_BANK_SIZE_BYTES;
+    }
+
+    /** One of the boards wires the highest bank bit of its pattern RAM, which has only two banks, to its other RAM. */
+    private boolean isPrgRamDisabledByChrBank() {
+        return isChrRam && chrData.length == CHR_BANK_SIZE_BYTES && prgBanks <= PRG_BANKS_PER_HALF
+                && prgRamData.length == PRG_RAM_BANK_SIZE_BYTES && (chrBank0Register & PRG_RAM_DISABLED) != 0;
+    }
+
     private void updateBankOffsets() {
+        prgRamEnabled = (prgBankRegister & PRG_RAM_DISABLED) == 0 && !isPrgRamDisabledByChrBank();
+
         // --- Mirroring Control (Control Register bits 0-1) ---
         switch (controlRegister & 0b11) {
             case 0: setMirroringMode(MirroringMode.SINGLE_SCREEN_LOWER); break;
@@ -165,21 +188,22 @@ public class MMC1Mapper extends Mapper {
 
         // --- PRG Bank Mode (Control Register bits 2-3) ---
         int prgMode = (controlRegister >> 2) & 0b11;
-        int lastBankOffset = prgRomData.length - PRG_16K_BANK_SIZE_BYTES;
+        int half = prgBanks > PRG_BANKS_PER_HALF ? chrBank0Register & UPPER_HALF : 0;
+        int lastBank = Math.min(half + PRG_BANKS_PER_HALF, prgBanks) - 1;
 
         switch (prgMode) {
             case 0:
             case 1: // 32KB switchable mode
-                prgBankOffset0 = ((prgBankRegister & 0x0E) * PRG_16K_BANK_SIZE_BYTES);
+                prgBankOffset0 = ((half | prgBankRegister & 0x0E) * PRG_16K_BANK_SIZE_BYTES);
                 prgBankOffset1 = prgBankOffset0 + PRG_16K_BANK_SIZE_BYTES;
                 break;
             case 2: // Fix first bank ($8000), switch second ($C000)
-                prgBankOffset0 = 0;
-                prgBankOffset1 = ((prgBankRegister & 0x0F) * PRG_16K_BANK_SIZE_BYTES);
+                prgBankOffset0 = half * PRG_16K_BANK_SIZE_BYTES;
+                prgBankOffset1 = ((half | prgBankRegister & 0x0F) * PRG_16K_BANK_SIZE_BYTES);
                 break;
             case 3: // Fix last bank ($C000), switch first ($8000)
-                prgBankOffset0 = ((prgBankRegister & 0x0F) * PRG_16K_BANK_SIZE_BYTES);
-                prgBankOffset1 = lastBankOffset;
+                prgBankOffset0 = ((half | prgBankRegister & 0x0F) * PRG_16K_BANK_SIZE_BYTES);
+                prgBankOffset1 = lastBank * PRG_16K_BANK_SIZE_BYTES;
                 break;
         }
 

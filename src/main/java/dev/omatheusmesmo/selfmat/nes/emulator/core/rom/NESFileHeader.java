@@ -13,6 +13,8 @@ public class NESFileHeader {
     private static final int MAPPER_BITS = 8;
     private static final int ROM_SIZE_BITS = 9;
     private static final int TV_SYSTEM = 9;
+    private static final int PRG_RAM_SIZE = 10;
+    private static final int CHR_RAM_SIZE = 11;
     private static final int TIMING = 12;
     private static final int UNUSED_START = 12;
     private static final int DEFAULT_INPUT = 15;
@@ -73,6 +75,30 @@ public class NESFileHeader {
 
     private boolean hasTextInTheEnd() {
         return header.subList(UNUSED_START, header.size()).stream().anyMatch(value -> value != 0);
+    }
+
+    /** @return Which of the boards that share the mapper number the cartridge has, or 0 when the header cannot tell. */
+    public int getSubmapper() {
+        return isInes2() ? unsigned(MAPPER_BITS) >> 4 : 0;
+    }
+
+    /** @return The size of the program RAM in bytes, with or without battery, or 0 when the header does not tell it. */
+    public int getPrgRamBytes() {
+        return ramSize(PRG_RAM_SIZE);
+    }
+
+    /** @return The size of the pattern RAM in bytes, with or without battery, or 0 when the header does not tell it. */
+    public int getChrRamBytes() {
+        return ramSize(CHR_RAM_SIZE);
+    }
+
+    /** One half of the byte is the memory without battery, and the other one the memory that has it. */
+    private int ramSize(int index) {
+        return isInes2() ? shiftedSize(unsigned(index) & 0x0F) + shiftedSize(unsigned(index) >> 4) : 0;
+    }
+
+    private static int shiftedSize(int shift) {
+        return shift == 0 ? 0 : 64 << shift;
     }
 
     /**

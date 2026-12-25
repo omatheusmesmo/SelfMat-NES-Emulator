@@ -52,6 +52,9 @@ public abstract class Mapper {
     /** PRG RAM data. Allocation might be needed in subclasses or based on flags. */
     protected byte[] prgRamData;
 
+    /** Which of the boards that share the mapper number this is, or 0 when unknown. */
+    protected int submapper;
+
     /** The current nametable mirroring mode. */
     private MirroringMode mirroringMode;
 
@@ -81,6 +84,24 @@ public abstract class Mapper {
 
         // Set initial mirroring mode based on header info
         this.mirroringMode = isVerticalMirroring ? MirroringMode.VERTICAL : MirroringMode.HORIZONTAL;
+    }
+
+    /**
+     * Applies what only the newer headers tell. Must be called before {@link #loadRomData}.
+     *
+     * @param submapper   Which of the boards that share the mapper number this is, or 0 when unknown.
+     * @param prgRamBytes The size of the program RAM, or 0 when unknown. The memory never gets smaller than the usual
+     *                    size of the board, because many headers leave it out.
+     * @param chrRamBytes The size of the pattern RAM, or 0 when unknown.
+     */
+    public final void configure(int submapper, int prgRamBytes, int chrRamBytes) {
+        this.submapper = submapper;
+        if (prgRamData != null && prgRamBytes > prgRamData.length) {
+            prgRamData = new byte[prgRamBytes];
+        }
+        if (isChrRam && chrRamBytes > chrData.length) {
+            chrData = new byte[chrRamBytes];
+        }
     }
 
     /**
