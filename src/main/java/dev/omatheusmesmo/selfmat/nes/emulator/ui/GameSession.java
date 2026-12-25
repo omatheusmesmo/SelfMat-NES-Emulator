@@ -16,6 +16,7 @@ import dev.omatheusmesmo.selfmat.nes.emulator.ui.sound.SoundProfile;
 import java.io.IOException;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.zip.CRC32;
 
@@ -37,6 +38,7 @@ final class GameSession {
     private final StateSlots states;
     private final CheatList cheats;
     private long framesPlayed;
+    private boolean zapper;
     private final short[] samples = new short[Apu.SAMPLE_RATE / 10];
     private final short[] pulseDifference = new short[samples.length];
     private final short[] stereo = new short[2 * samples.length];
@@ -86,6 +88,27 @@ final class GameSession {
         Controller controller = player == 0 ? nes.controller1() : nes.controller2();
         controller.setPressed(buttons);
         controller.setTurbo(turboButtons);
+    }
+
+    boolean hasZapper() {
+        return zapper;
+    }
+
+    void connectZapper(boolean connected) {
+        zapper = connected;
+        loop.withConsole(console -> {
+            console.connectZapper(connected);
+            return null;
+        });
+    }
+
+    /** Points the light gun at a pixel of the picture, or away from the screen when there is none. */
+    void aim(Optional<Stage.Pixel> pixel) {
+        pixel.ifPresentOrElse(target -> nes.zapper().aimAt(target.x(), target.y()), nes.zapper()::aimAway);
+    }
+
+    void shoot() {
+        nes.zapper().pullTrigger();
     }
 
     void setSpeed(Speed speed) {

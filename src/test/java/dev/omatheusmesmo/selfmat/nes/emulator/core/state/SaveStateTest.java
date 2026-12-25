@@ -40,7 +40,7 @@ class SaveStateTest {
             "Ppu.frameBuffer", "SampleBuffer.samples", "SampleBuffer.count",
             "SampleBuffer.differences", "SampleBuffer.differenceSum", "SampleBuffer.differenceInput",
             "SampleBuffer.differenceOutput", "Apu.mutedChannels", "Controller.pressed",
-            "Controller.turbo", "Controller.turboDown", "Mapper.prgRomData",
+            "Controller.turbo", "Controller.turboDown", "Mapper.prgRomData", "Zapper.aim",
             "NoiseChannel.periods", "DmcChannel.periods");
 
     @TempDir

@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
  * A ROM file in the library, described by its header.
  */
 record RomEntry(Path path, String title, int mapper, int prgKilobytes, int chrKilobytes, boolean battery,
-                Region region) {
+                Region region, boolean zapper) {
 
     private static final int HEADER_BYTES = 16;
     private static final Pattern TAGS = Pattern.compile("[(\\[]([^)\\]]*)[)\\]]");
@@ -54,7 +54,7 @@ record RomEntry(Path path, String title, int mapper, int prgKilobytes, int chrKi
             }
             return Optional.of(new RomEntry(path, titleOf(path), header.getMapperNumber(),
                     header.getPrgRomSize(), header.getChrRomSize(), header.usesBattery(),
-                    header.getRegion().orElseGet(() -> regionOf(path))));
+                    header.getRegion().orElseGet(() -> regionOf(path)), header.usesZapper()));
         } catch (IOException | IllegalArgumentException e) {
             return Optional.empty();
         }

@@ -45,6 +45,7 @@ public final class Window implements AutoCloseable {
     /** Control, or Command on a Mac, on either side of the keyboard. */
     private static final int PASTE_MODIFIERS = 0x0CC0;
 
+    private static final int CROSSHAIR_CURSOR = 3;
     private static final int WINDOW_WIDTH = 1280;
     private static final int WINDOW_HEIGHT = 800;
 
@@ -58,6 +59,8 @@ public final class Window implements AutoCloseable {
     private final Gamepads gamepads = new Gamepads();
     private boolean fullscreen;
     private boolean typing;
+    private MemorySegment crosshair;
+    private boolean crosshairShown;
 
     public Window(String title) {
         Sdl.init(Sdl.INIT_VIDEO | Sdl.INIT_GAMEPAD);
@@ -68,6 +71,18 @@ public final class Window implements AutoCloseable {
 
     public Canvas canvas() {
         return canvas;
+    }
+
+    /** Turns the mouse pointer into a crosshair, or back. */
+    public void showCrosshair(boolean shown) {
+        if (shown == crosshairShown) {
+            return;
+        }
+        crosshairShown = shown;
+        if (crosshair == null) {
+            crosshair = Sdl.createSystemCursor(CROSSHAIR_CURSOR);
+        }
+        Sdl.setCursor(shown && !Sdl.isNull(crosshair) ? crosshair : Sdl.getDefaultCursor());
     }
 
     public void setTitle(String title) {

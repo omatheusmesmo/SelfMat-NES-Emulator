@@ -4,6 +4,7 @@ import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Apu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.cheat.CheatDevice;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Controller;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Zapper;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.PpuBus;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.ICartridge;
@@ -54,6 +55,7 @@ public class Bus {
 
     private int stallCycles;
     private CheatDevice cheats;
+    private Zapper zapper;
 
     /**
      * Creates a bus with its own freshly powered-on devices, for uses that only need the CPU side of the machine.
@@ -132,7 +134,8 @@ public class Bus {
                     return switch (address) {
                         case APU_STATUS_ADDRESS -> apu.readStatus();
                         case APU_CONTROLLER_1_ADDRESS -> (byte) (IO_OPEN_BUS | controller1.read());
-                        case APU_CONTROLLER_2_ADDRESS -> (byte) (IO_OPEN_BUS | controller2.read());
+                        case APU_CONTROLLER_2_ADDRESS ->
+                                (byte) (IO_OPEN_BUS | (zapper == null ? controller2.read() : zapper.read(ppu)));
                         default -> IO_OPEN_BUS;
                     };
                 }
@@ -188,6 +191,11 @@ public class Bus {
     /** @param cheats What changes the values that the CPU reads, or null for nothing. */
     public void setCheats(CheatDevice cheats) {
         this.cheats = cheats;
+    }
+
+    /** @param zapper The light gun that takes the place of the second controller, or null for none. */
+    public void setZapper(Zapper zapper) {
+        this.zapper = zapper;
     }
 
     public void sync(StateStream state) {

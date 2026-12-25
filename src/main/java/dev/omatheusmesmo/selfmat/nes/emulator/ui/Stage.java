@@ -4,6 +4,7 @@ import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Canvas;
 import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.Font;
+import dev.omatheusmesmo.selfmat.nes.emulator.ui.sdl.VideoFilter;
 
 import java.util.List;
 import java.util.Optional;
@@ -103,6 +104,22 @@ final class Stage {
         }
         drawNotice();
         canvas.end();
+    }
+
+    /** @return The pixel of the running game that is seen at the given point of the last frame. */
+    Optional<Pixel> pixelAt(float x, float y, boolean curved) {
+        Box box = screenBox();
+        float across = (x - box.x) / box.w * 2 - 1;
+        float down = (y - box.y) / box.h * 2 - 1;
+        if (curved) {
+            float flatAcross = across;
+            across *= 1 + down * down * VideoFilter.CURVE_ACROSS;
+            down *= 1 + flatAcross * flatAcross * VideoFilter.CURVE_DOWN;
+        }
+        if (Math.abs(across) >= 1 || Math.abs(down) >= 1) {
+            return Optional.empty();
+        }
+        return Optional.of(new Pixel((int) ((across + 1) / 2 * Ppu.SCREEN_WIDTH), (int) ((down + 1) / 2 * Ppu.SCREEN_HEIGHT)));
     }
 
     /** @return The library row at the given point of the last frame, out of the given number of rows. */
@@ -495,5 +512,9 @@ final class Stage {
     }
 
     private record Box(float x, float y, float w, float h) {
+    }
+
+    /** A place in the picture of the console. */
+    record Pixel(int x, int y) {
     }
 }

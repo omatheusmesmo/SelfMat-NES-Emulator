@@ -127,6 +127,7 @@ public final class App {
             stopSession();
             showLibrary();
         }
+        window.showCrosshair(mode == Mode.PLAYING && session.hasZapper());
         stage.draw(this, seconds);
     }
 
@@ -163,6 +164,12 @@ public final class App {
                 inputs.pad(pad.pad(), pad.code(), pad.down());
                 if (pad.down()) {
                     Controls.padCommand(pad.code(), playing).ifPresent(this::execute);
+                }
+            }
+            case Event.Pointer pointer when playing && session.hasZapper() -> {
+                session.aim(stage.pixelAt(pointer.x(), pointer.y(), isPictureCurved()));
+                if (pointer.pressed()) {
+                    session.shoot();
                 }
             }
             case Event.Pointer pointer -> point(pointer);
@@ -238,6 +245,10 @@ public final class App {
                 }
             }
         }
+    }
+
+    private boolean isPictureCurved() {
+        return window.canvas().supportsFilters() && settings.filter().isCurved();
     }
 
     private void nextFilter() {
@@ -390,6 +401,12 @@ public final class App {
         }
     }
 
+    /** Swaps the second controller and the light gun, and remembers it for this game. */
+    void changeSecondPort() {
+        session.connectZapper(!session.hasZapper());
+        settings.setZapper(session.rom().path(), session.hasZapper());
+    }
+
     void leaveGame() {
         stopSession();
         showLibrary();
@@ -525,6 +542,7 @@ public final class App {
             startSession(rom, speaker);
             if (session != null) {
                 session.setSound(settings.sound());
+                session.connectZapper(settings.zapper(rom.path()).orElse(rom.zapper()));
                 mode = Mode.PLAYING;
                 menus.clear();
                 inputs.releaseAll();

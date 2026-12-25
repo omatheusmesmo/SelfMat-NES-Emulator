@@ -207,6 +207,7 @@ final class GameMenus {
 
     private Menu controls() {
         Menu menu = new Menu("CONTROLS");
+        addChoice(menu, "Second port", () -> app.session().hasZapper() ? "Light gun" : "Controller", steps -> app.changeSecondPort());
         for (int player = 0; player < Bindings.PLAYERS; player++) {
             for (Bindings.Device device : Bindings.Device.values()) {
                 int chosenPlayer = player;

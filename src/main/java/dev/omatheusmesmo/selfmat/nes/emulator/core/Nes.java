@@ -5,6 +5,7 @@ import dev.omatheusmesmo.selfmat.nes.emulator.core.cheat.Cheat;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.cheat.CheatDevice;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.cpu.CPU;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Controller;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Zapper;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.memory.Bus;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.PpuBus;
@@ -33,6 +34,7 @@ public final class Nes {
     private final Ppu ppu;
     private final Controller controller1 = new Controller();
     private final Controller controller2 = new Controller();
+    private final Zapper zapper = new Zapper();
 
     /** Dots since the last CPU cycle. */
     private int cpuPhase;
@@ -119,6 +121,7 @@ public final class Nes {
         long target = ppu.frameCount() + 1;
         controller1.startFrame(target);
         controller2.startFrame(target);
+        zapper.startFrame();
         while (ppu.frameCount() < target) {
             clock();
         }
@@ -175,6 +178,16 @@ public final class Nes {
     /** @return The controller in the second port. */
     public Controller controller2() {
         return controller2;
+    }
+
+    /** Plugs the light gun into the second port, or the second controller back. */
+    public void connectZapper(boolean connected) {
+        bus.setZapper(connected ? zapper : null);
+    }
+
+    /** @return The light gun, which only works while it is connected. */
+    public Zapper zapper() {
+        return zapper;
     }
 
     /** @return The system bus. */

@@ -20,6 +20,7 @@ final class Settings {
 
     private static final String FOLDER = "library.folder";
     private static final String REGION = "region.";
+    private static final String ZAPPER = "zapper.";
     private static final String TONE = "sound.tone";
     private static final String STEREO = "sound.stereo";
     private static final String ECHO = "sound.echo";
@@ -132,6 +133,15 @@ final class Settings {
 
     void setRegion(Path rom, Region region) {
         set(REGION + rom.getFileName(), region.name());
+    }
+
+    /** @return Whether the user wants a light gun for a game, if they ever said so. */
+    Optional<Boolean> zapper(Path rom) {
+        return Optional.ofNullable(values.getProperty(ZAPPER + rom.getFileName())).map(Boolean::valueOf);
+    }
+
+    void setZapper(Path rom, boolean connected) {
+        set(ZAPPER + rom.getFileName(), Boolean.toString(connected));
     }
 
     SoundProfile sound() {
