@@ -40,9 +40,9 @@ final class VrcIrq {
         enabled = (value & ENABLE) != 0;
         cycleMode = (value & CYCLE_MODE) != 0;
         pending = false;
+        prescaler = DOTS_PER_SCANLINE;
         if (enabled) {
             counter = latch;
-            prescaler = DOTS_PER_SCANLINE;
         }
     }
 

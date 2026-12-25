@@ -70,21 +70,24 @@ public class Vrc4Mapper extends BankedMapper {
                 programBank = value & 0x1F;
                 showProgramBank();
             }
-            case 0x9 -> writeLayout(high, value);
+            case 0x9 -> writeLayout(low, high, value);
             case 0xA -> mapPrg(1, 1, value & 0x1F);
             case 0xF -> writeIrq(low, high, value);
             default -> writePatternBank((block - FIRST_PATTERN_REGISTER) * 2 + (high ? 1 : 0), low, value);
         }
     }
 
-    private void writeLayout(boolean programLayout, int value) {
-        if (mapperNumber == VRC2A) {
-            setMirroringMode(MIRRORING[value & 0b01]);
-        } else if (programLayout) {
+    /**
+     * The VRC2 only has the lowest mirroring bit. Its games share mapper numbers with those of the VRC4, but the one
+     * that writes the other bits (Wai Wai World) sets all of them, which no VRC4 game needs to do.
+     */
+    private void writeLayout(boolean low, boolean high, int value) {
+        if (mapperNumber == VRC2A || !high) {
+            boolean onlyLowestBit = mapperNumber == VRC2A || value >= MIRRORING.length;
+            setMirroringMode(MIRRORING[onlyLowestBit ? value & 1 : value]);
+        } else if (!low) {
             programLayoutSwapped = (value & 0b10) != 0;
             showProgramBank();
-        } else {
-            setMirroringMode(MIRRORING[value & 0b11]);
         }
     }
 
@@ -94,11 +97,13 @@ public class Vrc4Mapper extends BankedMapper {
     }
 
     /**
-     * A pattern bank number arrives in two halves. The VRC2a does not connect its lowest bit.
+     * A pattern bank number arrives in two halves. The VRC2 has one bit less, and the VRC2a board also leaves the
+     * lowest one disconnected.
      */
     private void writePatternBank(int window, boolean upperHalf, int value) {
+        int upperMask = mapperNumber == VRC2A ? 0x0F : 0x1F;
         patternBanks[window] = upperHalf
-                ? patternBanks[window] & 0x0F | (value & 0x1F) << 4
+                ? patternBanks[window] & 0x0F | (value & upperMask) << 4
                 : patternBanks[window] & 0x1F0 | value & 0x0F;
         mapChr(window, 1, mapperNumber == VRC2A ? patternBanks[window] >> 1 : patternBanks[window]);
     }

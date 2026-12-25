@@ -83,6 +83,18 @@ class KonamiMappersTest {
         assertArrayEquals(new int[]{3, 4, 14, 15}, programBanks(mapper));
         mapper.cpuWrite(0x9002, (byte) 0b10);
         assertArrayEquals(new int[]{14, 4, 3, 15}, programBanks(mapper));
+        mapper.cpuWrite(0x9003, (byte) 0);
+        assertArrayEquals(new int[]{14, 4, 3, 15}, programBanks(mapper));
+    }
+
+    @Test
+    @DisplayName("VRC4 has four mirroring modes, and a VRC2 game that writes $FF gets the horizontal one")
+    void mirroring() throws IOException {
+        Mapper mapper = load(23);
+        mapper.cpuWrite(0x9000, (byte) 3);
+        assertEquals(MirroringMode.SINGLE_SCREEN_UPPER, mapper.getMirroringMode());
+        mapper.cpuWrite(0x9000, (byte) 0xFF);
+        assertEquals(MirroringMode.HORIZONTAL, mapper.getMirroringMode());
     }
 
     @Test
