@@ -192,6 +192,18 @@ class NetplayTest {
     }
 
     @Test
+    @DisplayName("a state much larger than the ones of cartridges arrives whole")
+    void sendsLargeStates() throws Exception {
+        byte[] state = new byte[2_000_000];
+        new Random(3).nextBytes(state);
+
+        Pair pair = connect(state);
+
+        assertArrayEquals(state, pair.guest().state());
+        pair.host().netplay().close();
+    }
+
+    @Test
     @DisplayName("an invitation can be cancelled while it waits, and tells when nobody is there")
     void invitations() throws Exception {
         int port;

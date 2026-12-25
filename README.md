@@ -97,7 +97,8 @@ Two players on different computers can share a game. Both open the same ROM. One
 The game continues from where the first player was. The two consoles run on their own and only exchange buttons, so it needs very little from the network, but a slow connection makes the buttons take effect later. When a player opens the menu, the game waits.
 
 - Over the internet, the router of the player who waits must send TCP port 26502 to that computer, or both must be in the same virtual network.
-- Cheats, rewind, fast forward, saved states, the light gun and the debugger are off while the game is shared. The saved games of the player who joins do not change.
+- Cheats, rewind, fast forward, loading states, the light gun and the debugger are off while the game is shared.
+- The player who joins plays with the saved game of the other one, so nothing is written to their own `.sav` file. That stays so if they go on alone afterwards, until they open the game again.
 - The connection is neither encrypted nor protected by a password. Play with people you know.
 
 ### Debugger

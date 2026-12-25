@@ -456,6 +456,9 @@ public final class App {
                 announce(e.getMessage());
             }
         }
+        if (session == null) {
+            return;
+        }
         session.takeSharingEnd().ifPresent(this::announce);
         if (session.isWaitingForPlayer()) {
             announce("Waiting for the other player");
@@ -479,10 +482,8 @@ public final class App {
             announce("You are player " + (start.netplay().player() + 1));
         } catch (IOException | IllegalArgumentException e) {
             start.netplay().close();
+            leaveGame();
             announce("The game could not be shared");
-            if (session == null) {
-                showLibrary();
-            }
         }
     }
 
