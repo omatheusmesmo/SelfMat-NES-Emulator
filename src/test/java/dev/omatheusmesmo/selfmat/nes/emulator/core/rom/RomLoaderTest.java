@@ -24,7 +24,8 @@ class RomLoaderTest {
     void mapperNumberIsDecoded() throws IOException {
         assertEquals(1, InesImage.load(directory, 2, 1, 0x10, 0x00).NESFileHeader().getMapperNumber());
         assertEquals(4, InesImage.load(directory, 2, 1, 0x40, 0x00).NESFileHeader().getMapperNumber());
-        assertThrows(UnsupportedOperationException.class, () -> InesImage.load(directory, 2, 1, 0x20, 0x40));
+        assertEquals(66, InesImage.load(directory, 2, 1, 0x20, 0x40).NESFileHeader().getMapperNumber());
+        assertThrows(UnsupportedOperationException.class, () -> InesImage.load(directory, 2, 1, 0x20, 0xF0));
     }
 
     @Test
