@@ -280,6 +280,13 @@ public abstract class Mapper {
     }
 
     /**
+     * Looks at the program RAM and ROM, from $6000 on, as {@link #cpuRead(int)} does but without any effect on the board.
+     */
+    public byte peek(int address) {
+        return cpuRead(address);
+    }
+
+    /**
      * @return The memory that a battery can preserve, shared with the mapper, or empty when the board has none.
      */
     public byte[] saveMemory() {

@@ -4,6 +4,7 @@ import dev.omatheusmesmo.selfmat.nes.emulator.core.Nes;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.Region;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Apu;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.apu.Channel;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.debug.Debugger;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Button;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.input.Controller;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.ppu.Ppu;
@@ -18,6 +19,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.zip.CRC32;
 
 /**
@@ -127,6 +129,33 @@ final class GameSession {
     void reset() {
         loop.withConsole(console -> {
             console.reset();
+            return null;
+        });
+    }
+
+    /** @return Whether a breakpoint has paused the game. */
+    boolean isAtBreakpoint() {
+        return loop.isAtBreakpoint();
+    }
+
+    /** Lets the debugger move the paused game, and shows how far the picture has got. */
+    void debug(Consumer<Debugger> action) {
+        try {
+            loop.withConsole(console -> {
+                action.accept(loop.debugger());
+                console.apu().drainSamples(samples, pulseDifference);
+                show(console.ppu().frameBuffer());
+                return null;
+            });
+        } catch (IllegalStateException e) {
+            failure = e.getMessage();
+        }
+    }
+
+    /** Looks at the paused game without moving it. */
+    void inspect(Consumer<Debugger> action) {
+        loop.withConsole(console -> {
+            action.accept(loop.debugger());
             return null;
         });
     }

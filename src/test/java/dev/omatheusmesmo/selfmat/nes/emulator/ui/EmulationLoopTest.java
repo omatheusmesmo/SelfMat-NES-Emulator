@@ -1,6 +1,8 @@
 package dev.omatheusmesmo.selfmat.nes.emulator.ui;
 
 import dev.omatheusmesmo.selfmat.nes.emulator.core.Nes;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.debug.Breakpoint;
+import dev.omatheusmesmo.selfmat.nes.emulator.core.debug.Disassembler;
 import dev.omatheusmesmo.selfmat.nes.emulator.core.rom.RomLoader;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -17,6 +19,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Timeout(10)
@@ -78,6 +81,28 @@ class EmulationLoopTest {
         assertTrue(elapsedMillis < 1800, "120 frames took " + elapsedMillis + " ms, and 2000 is the normal speed");
         List<Long> backwards = played.subList(played.lastIndexOf(Collections.max(played)), played.size());
         assertEquals(backwards.stream().distinct().sorted(Comparator.reverseOrder()).toList(), backwards);
+    }
+
+    @Test
+    @DisplayName("a breakpoint pauses the game in the middle of a frame until it goes on")
+    void pausesAtBreakpoint() throws InterruptedException {
+        CountDownLatch pictures = new CountDownLatch(1);
+        EmulationLoop loop = new EmulationLoop(nes, new Rewind(0), frame -> pictures.countDown(), failure -> { });
+        int start = nes.cpu().registers().programCounter();
+        int second = new Disassembler(nes.bus()::peek).around(start, 0, 2).get(1).address();
+        loop.debugger().toggle(new Breakpoint(Breakpoint.Kind.EXECUTE, second));
+
+        loop.start();
+        assertTrue(pictures.await(5, TimeUnit.SECONDS));
+
+        assertTrue(loop.isAtBreakpoint());
+        assertEquals(second, loop.<Integer>withConsole(console -> console.cpu().registers().programCounter()));
+        loop.setPaused(false);
+        assertFalse(loop.isAtBreakpoint());
+        while (loop.<Long>withConsole(console -> console.ppu().frameCount()) < 2) {
+            Thread.onSpinWait();
+        }
+        loop.stop();
     }
 
     @Test

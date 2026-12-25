@@ -25,6 +25,7 @@ A **Nintendo Entertainment System emulator** written in Java, with an interface 
 - **Seven video filters**: televisions, arcade monitor, scanlines, handheld LCD, smooth upscaling and sharp pixels.
 - **Sound** in stereo, with tones, echo and a switch for each channel.
 - **American, Japanese and European** games, each at the speed of its console.
+- **Debugger** with breakpoints, steps, registers and memory next to the picture.
 - **Accurate where it matters**: checked against the `nestest` log and public test ROMs for the processor, the picture and the sound.
 
 No games are included. Use dumps of cartridges that you own, or the many homebrew games that their authors give away, like the ones in these pictures.
@@ -71,6 +72,7 @@ Games for the Zapper need the light gun in the second port, which *Controls* swa
 | F5 / F8 | Save / load state |
 | C | Next video filter |
 | M | Mute |
+| F10 | Debugger |
 | F12 | Screenshot, saved in the pictures folder |
 | F11 | Fullscreen |
 | O | Choose a folder (library only) |
@@ -86,6 +88,24 @@ Games for the Zapper need the light gun in the second port, which *Controls* swa
 **Save states** keep a moment of any game. The pause menu shows a picture of each of the five slots, and F5 and F8 save and load the last one used. A game that is closed can be continued from *Last session*. The files are next to the ROM.
 
 **Cheats** are in the pause menu too. They take Game Genie codes (`SXIOPO`) and raw ones, which are an address and a value (`0075:09`), with the expected value in the middle if there is one (`94A7?03:02`). A name may follow the code, and the list is kept in a `.cheats` text file next to the ROM.
+
+### Debugger
+
+F10 stops the game in the middle of what it is doing, and so does *Debugger* in the pause menu. The screen shows the program that the CPU is running, its registers, the memory, the state of the PPU and the colors in use, around a picture that is drawn as the game advances.
+
+![The debugger, stopped at a breakpoint](docs/debugger.png)
+
+| Key | |
+|---|---|
+| S / N / U | Run one instruction / with its whole subroutine / until the current subroutine returns |
+| F | Run until the end of the frame |
+| Enter or F10 | Go on with the game |
+| Up / Down, B | Choose an instruction, and stop whenever the game gets to it |
+| R / W | Stop before the game reads or writes an address |
+| X | Remove every breakpoint |
+| G, Page Up / Page Down | Show the memory at an address, and scroll through it |
+
+The registers of the PPU and the APU appear as `--` in the memory, because reading them would change the game. Breakpoints do not see the accesses of the stack and of the DMA.
 
 ### Native executable
 

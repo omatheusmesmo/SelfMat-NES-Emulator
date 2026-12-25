@@ -197,6 +197,19 @@ public class CPU {
         return instructionSet.execute(metadata.mnemonic(), address);
     }
 
+    /** What the registers hold. The program counter is at the next instruction once the current one has finished. */
+    public record Registers(int accumulator, int x, int y, int programCounter, int stackPointer, int status) {
+    }
+
+    public Registers registers() {
+        return new Registers(accumulator, indexX, indexY, programCounter, stackPointer, statusRegister);
+    }
+
+    /** @return Whether the last instruction has finished and the next one has not started. */
+    public boolean isBetweenInstructions() {
+        return cyclesRemaining == 0;
+    }
+
     // --- Helper Methods for Memory and Flags (Package-Private for CpuInstructionSet) ---
 
     /**

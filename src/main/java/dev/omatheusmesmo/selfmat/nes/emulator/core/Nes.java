@@ -118,13 +118,40 @@ public final class Nes {
      * Runs the machine until the PPU finishes its current frame.
      */
     public void runFrame() {
+        long target = startFrame();
+        while (ppu.frameCount() < target) {
+            clock();
+        }
+    }
+
+    /**
+     * Prepares the controllers for a frame. {@link #runFrame()} already does it.
+     * @return The frame count that ends it.
+     */
+    public long startFrame() {
         long target = ppu.frameCount() + 1;
         controller1.startFrame(target);
         controller2.startFrame(target);
         zapper.startFrame();
-        while (ppu.frameCount() < target) {
-            clock();
+        return target;
+    }
+
+    /**
+     * Runs until the CPU finishes an instruction, or its entry into an interrupt handler.
+     */
+    public void stepInstruction() {
+        while (cpu.isBetweenInstructions()) {
+            clockCpuCycle();
         }
+        while (!cpu.isBetweenInstructions()) {
+            clockCpuCycle();
+        }
+    }
+
+    private void clockCpuCycle() {
+        do {
+            clock();
+        } while (cpuPhase != 0);
     }
 
     /**
